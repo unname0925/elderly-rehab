@@ -1,0 +1,8 @@
+# Python 3.12 recommended (3.11-3.14 work). Windows x64/ARM, Linux, Apple-silicon Mac.
+# Intel Mac: use requirements-intel-mac.txt instead.
+mediapipe==1.3.0
+opencv-contrib-python==4.14.0.94   # comes with mediapipe; do NOT also install opencv-python
+numpy==2.4.6
+scikit-learn==1.9.1                # evaluate.py
+matplotlib>=3.9                    # evaluate.py (confusion matrix figure)
+pytest>=8                          # tests

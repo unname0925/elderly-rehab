@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Large files: share via cloud drive, not git
+data/videos/*
+!data/videos/.gitkeep
+outputs/*
+!outputs/.gitkeep
+*.mp4
+*.avi
+*.mov
