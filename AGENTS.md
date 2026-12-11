@@ -120,8 +120,8 @@ counter.SitToStandCounter ──RepEvent──▶ assess.assess() ──Assessme
 
 ## 參考資料
 
-- 開發計劃書（含調查到的論文與類似軟體）：https://claude.ai/artifact/AUUyGrVTq8VMVvDtw5egnu
-  （連結需由擁有者分享後組員才打得開；AI 工具通常無法讀取這個連結，需要時請把相關段落貼給它）
+- [docs/project-plan.md](docs/project-plan.md)：開發計劃書全文（時程、規則與門檻的理由、實驗設計、風險、
+  調查到的論文與類似軟體、技術實作要點）。寫簡報的 Related work 與 Limitations 時請先讀這份
 - `docs/course_requirements.md`：課程公告與檢查清單
 - `docs/poster_zh_A0.pdf`、`docs/poster_en_A0.pdf`：USR 壁報（英文版較舊；壁報上的深蹲與肩關節儀表板已不採用）
 - `data/README.md`：錄影與標註規範
