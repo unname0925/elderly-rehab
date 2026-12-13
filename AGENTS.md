@@ -77,11 +77,11 @@ counter.SitToStandCounter ──RepEvent──▶ assess.assess() ──Assessme
 | 代碼 | 意義 | 提示文字 |
 | --- | --- | --- |
 | `arm_support` | 用手撐 | Hands on opposite shoulders |
-| `incomplete_stand` | 沒站直（膝 ≥ 165°、髖 ≥ 160°，校正後放寬；膝已伸直但彎腰時改判 `not_upright`） | Stand up tall |
+| `incomplete_stand` | 沒站直（膝 ≥ 165°、髖 ≥ 160°，校正後放寬） | Stand up tall |
 | `not_seated` | 沒坐回椅子 | Sit all the way back down |
 | `not_upright` | 站直時軀幹仍前傾 > 15° | Chest up, look forward |
-| `low_lean` | 起身時前傾不足 < 15°（長者正常約 38–42°；年輕組員正確約 19–31°） | Nose over toes |
-| `fast_lowering` | 坐下太快：兩門檻之間 < 0.45 秒（僅 train 模式） | Control the lowering |
+| `low_lean` | 起身時前傾不足 < 25°（長者正常約 38–42°） | Nose over toes |
+| `fast_lowering` | 坐下太快（僅 train 模式） | Control the lowering |
 
 計次：狀態 `SIT → RISING → STAND → LOWERING → SIT`。門檻由校正決定：坐姿膝角 + 10°、站姿膝角 − 10°（Cobo et al. 2020）。
 在 `config.py` 標 `(est.)` 的數值沒有文獻依據，**只能**靠錄影實測調整。

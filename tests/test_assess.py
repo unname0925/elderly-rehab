@@ -56,27 +56,3 @@ def test_cdc_norms():
     assert cdc_below_average(67, "m", 12) is False
     assert cdc_below_average(67, "f", 11) is False
     assert cdc_below_average(50, "f", 5) is None
-
-
-def test_bent_over_at_top_is_not_upright_not_incomplete():
-    # Straight knees but trunk bent forward: the hip angle is small because of the bend.
-    a = assess(good_rep(peak_knee=178, peak_hip=150, lean_at_top=22), RuleConfig(), CAL)
-    assert a.errors == [NOT_UPRIGHT]
-
-
-def test_bent_knees_are_still_incomplete_even_when_bent_over():
-    a = assess(good_rep(peak_knee=150, peak_hip=150, lean_at_top=22), RuleConfig(), CAL)
-    assert a.label == INCOMPLETE_STAND
-
-
-def test_upright_trunk_with_short_hip_is_incomplete():
-    assert assess(good_rep(peak_hip=150, lean_at_top=5), RuleConfig(), CAL).label == INCOMPLETE_STAND
-
-
-def test_thresholds_match_first_recordings():
-    # Young member's first clips: correct reps leaned 19-31 deg and lowered in 0.58-0.92 s
-    # (between thresholds); deliberate mistakes leaned 3-10 deg / dropped in 0.20-0.28 s.
-    r = RuleConfig()
-    assert assess(good_rep(max_lean_rising=19, lowering_s=0.58), r, CAL).correct
-    assert assess(good_rep(max_lean_rising=10), r, CAL).label == LOW_LEAN
-    assert assess(good_rep(lowering_s=0.28), r, CAL).label == FAST_LOWERING

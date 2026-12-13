@@ -1,0 +1,215 @@
+/*
+ * 表現摘要 (performance summary) page.
+ *
+ * Screen styles build on the shared design tokens from css/app.css
+ * (fonts, colors, .card, .btn, .pill, .error-row are all inherited).
+ * The @media print block turns the page into a plain, high-contrast
+ * black-on-white A4 document: buttons hidden, shadows removed, table
+ * headers repeat across pages.
+ */
+
+#report-app {
+  width: min(100%, 860px);
+  margin: 0 auto;
+  padding: 24px 18px 40px;
+}
+
+/* --------------------------------------------------------------- header */
+.report-head { padding: 4px 2px 0; }
+.report-head .brand-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.report-head h1 { font-size: clamp(34px, 7vw, 46px); }
+.report-head .pill { align-self: flex-start; }
+.report-head .lede-small { margin-top: 10px; }
+#report-profile { margin: 6px 0 0; }
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.report-actions .btn { flex: 0 0 auto; min-width: 180px; }
+a.btn { text-decoration: none; }
+
+/* ----------------------------------------------------------- empty state */
+.empty-state {
+  text-align: center;
+  padding: 36px 20px;
+  font-size: 19px;
+  color: var(--ink-2);
+}
+.empty-state p { margin: 0; }
+
+/* ----------------------------------------------------------- history table */
+.table-scroll { overflow-x: auto; }
+
+#history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 17px;
+}
+#history-table th {
+  text-align: left;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 8px 10px;
+  border-bottom: 2px solid var(--line);
+  white-space: nowrap;
+}
+#history-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+#history-table td:first-child { white-space: nowrap; }
+#history-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table-note { margin: 12px 0 0; }
+
+.q-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.q-ok { background: var(--primary-soft); color: var(--primary-dark); }
+.q-low { background: var(--warn-soft); color: var(--warn); }
+#history-table td small {
+  color: var(--muted);
+  font-size: 13px;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ trend */
+#report-trend-canvas {
+  width: 100%;
+  height: 140px;
+  display: block;
+}
+
+/* ----------------------------------------------------------------- footer */
+.report-footer {
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 2px solid var(--line);
+}
+.report-footer p {
+  margin: 4px 0;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.report-footer .muted { font-size: 13px; }
+
+.noscript-note {
+  margin: 12px 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 16px;
+}
+
+/* Small screens: keep all six columns readable, scroll if needed. */
+@media (max-width: 560px) {
+  #history-table { font-size: 15px; }
+  #history-table th,
+  #history-table td { padding: 8px 6px; }
+  .report-actions .btn { flex: 1 1 100%; }
+}
+
+/* ----------------------------------------------------------------- print */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 12mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+    font-size: 12pt;
+    line-height: 1.45;
+  }
+
+  #report-app {
+    width: 100%;
+    padding: 0;
+  }
+
+  /* Buttons and the back link are screen-only controls. */
+  .no-print { display: none !important; }
+
+  .report-head h1 { font-size: 20pt; }
+  .card-head h2 { font-size: 13pt; }
+
+  .card {
+    box-shadow: none;
+    border: 1px solid #bbb;
+    border-radius: 6px;
+    background: #fff;
+    break-inside: avoid;
+    margin: 10px 0;
+    padding: 12px 14px;
+  }
+
+  /* The history table may outgrow one page: let it flow and repeat its head. */
+  #sec-history { break-inside: auto; }
+  .table-scroll { overflow: visible; }
+  #history-table { font-size: 10pt; }
+  #history-table thead { display: table-header-group; }
+  #history-table tr { break-inside: avoid; }
+  #history-table th {
+    color: #000;
+    border-bottom: 1.5pt solid #000;
+  }
+  #history-table td { border-bottom: 0.5pt solid #999; }
+
+  /* Deterministic black-and-white badges: the text label carries the
+     meaning, so quality pills must not rely on color alone. */
+  .q-pill {
+    background: #fff;
+    color: #000;
+    border: 1pt solid #000;
+  }
+  .q-low { border-width: 2.5pt; }
+  #history-table td small { color: #000; }
+
+  .pill {
+    background: #fff;
+    color: #000;
+    border: 1pt solid #000;
+  }
+  .brand-mark {
+    background: #fff;
+    color: #000;
+    border: 2pt solid #000;
+    box-shadow: none;
+  }
+
+  .error-row .bar { background: #eee; }
+  .error-row .bar i { background: #000; }
+  .error-row .count { color: #000; }
+  .tip {
+    background: #fff;
+    color: #000;
+    border: 1pt solid #000;
+  }
+
+  #report-trend-canvas { max-width: 100%; }
+
+  .report-footer { border-top: 1pt solid #000; }
+  .report-footer p,
+  .muted { color: #000; }
+}

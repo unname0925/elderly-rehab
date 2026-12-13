@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>坐站好 · Core tests</title>
+  <style>
+    :root {
+      --bg: #f5f0e6;
+      --ink: #1d2a2f;
+      --muted: #6f7d80;
+      --good: #1c7a4c;
+      --bad: #a8342a;
+      --line: #d9d0c2;
+      --surface: #fffdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 20px 60px;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.55 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+    main { width: min(100%, 860px); margin: 0 auto; }
+    h1 { font-size: 28px; margin: 0 0 4px; }
+    .lede { color: var(--muted); margin: 0 0 22px; }
+    #summary {
+      display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+      padding: 18px 20px; border-radius: 16px; margin-bottom: 18px;
+      background: var(--surface); border: 1px solid var(--line);
+      font-weight: 700;
+    }
+    #summary .pill { border-radius: 999px; padding: 4px 14px; font-size: 15px; }
+    .pill.pass { background: #dff1e6; color: var(--good); }
+    .pill.fail { background: #f7dedb; color: var(--bad); }
+    ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    li {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 12px; padding: 12px 14px;
+    }
+    li .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    li .name { font-weight: 700; }
+    li .ms { color: var(--muted); font-size: 13px; }
+    li .state { font-weight: 800; }
+    li.pass .state { color: var(--good); }
+    li.fail .state { color: var(--bad); }
+    li pre {
+      margin: 8px 0 0; padding: 10px 12px; border-radius: 8px;
+      background: #f7dedb; color: #6e1f18; white-space: pre-wrap; font-size: 13px;
+    }
+    .links { margin-top: 22px; display: flex; gap: 12px; flex-wrap: wrap; }
+    a { color: #0a4f44; }
+    button {
+      font: inherit; font-weight: 700; border: 0; border-radius: 10px;
+      padding: 10px 18px; background: #0f6b5c; color: #fff; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>核心邏輯測試</h1>
+    <p class="lede">不開相機、不載入 MediaPipe；驗證幾何、平滑、計次、規則與示範replay。</p>
+    <div id="summary">執行中…</div>
+    <ul id="results"></ul>
+    <div class="links">
+      <button id="rerun" type="button">重新執行</button>
+      <a href="./index.html">回到 App</a>
+    </div>
+  </main>
+
+  <script type="module">
+    import { runAllTests } from "./js/tests/core.test.js";
+
+    const summaryEl = document.getElementById("summary");
+    const listEl = document.getElementById("results");
+
+    function render(results) {
+      const passed = results.filter((r) => r.pass).length;
+      const failed = results.length - passed;
+      summaryEl.innerHTML = "";
+      const text = document.createElement("span");
+      text.textContent = `${passed} passed / ${failed} failed`;
+      const pill = document.createElement("span");
+      pill.className = `pill ${failed ? "fail" : "pass"}`;
+      pill.textContent = failed ? "FAIL" : "PASS";
+      summaryEl.append(pill, text);
+
+      listEl.innerHTML = "";
+      for (const r of results) {
+        const li = document.createElement("li");
+        li.className = r.pass ? "pass" : "fail";
+        const head = document.createElement("div");
+        head.className = "head";
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = r.name;
+        const right = document.createElement("span");
+        right.className = "state";
+        right.textContent = r.pass ? "✓ pass" : "✕ fail";
+        const ms = document.createElement("span");
+        ms.className = "ms";
+        ms.textContent = ` ${r.ms.toFixed(1)} ms`;
+        right.appendChild(ms);
+        head.append(name, right);
+        li.appendChild(head);
+        if (!r.pass) {
+          const pre = document.createElement("pre");
+          pre.textContent = r.error;
+          li.appendChild(pre);
+        }
+        listEl.appendChild(li);
+      }
+      window.__TEST_RESULTS__ = { passed, failed, results };
+    }
+
+    function run() {
+      summaryEl.textContent = "執行中…";
+      listEl.innerHTML = "";
+      try {
+        render(runAllTests());
+      } catch (err) {
+        summaryEl.textContent = `載入測試失敗：${err?.message || err}`;
+        window.__TEST_RESULTS__ = { passed: 0, failed: 1, results: [], loadError: String(err) };
+      }
+    }
+
+    document.getElementById("rerun").addEventListener("click", run);
+    run();
+  </script>
+</body>
+</html>
