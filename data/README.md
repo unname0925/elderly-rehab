@@ -23,6 +23,11 @@ into `data/videos/` locally. Label CSVs in `data/labels/` **are** committed.
 | `pX_fast_lowering` | 5 | Drop quickly onto the seat (safely!) |
 | `pX_mixed` | 10 | Random mix, for the realistic accuracy number |
 
+- File names must start with the person id (`p1_low_lean.mp4`): `evaluate.py` calibrates
+  every clip of a person from that person's `pX_correct` clip, so record the correct clip first.
+- Trim walking in and out of the frame (phone "Trim" is enough): every walk-in shows up as an
+  extra rep. Keep the chair in place (back against a wall if it has wheels).
+
 Also record 2-3 clips with different lighting / clothing / camera distance to show robustness.
 Safety: have a second person next to the chair during every recording.
 

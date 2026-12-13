@@ -51,15 +51,19 @@ def assess(rep: RepEvent, rules: RuleConfig, calib: Calibration | None = None,
         knee_req = min(knee_req, calib.stand_knee - rules.stand_calib_tolerance)
         if calib.stand_hip is not None:
             hip_req = min(hip_req, calib.stand_hip - rules.stand_calib_tolerance)
-    if (not rep.reached_stand or rep.peak_knee < knee_req
-            or (rep.peak_hip > 0 and rep.peak_hip < hip_req)):
+    bent_trunk_at_top = (rep.reached_stand and rep.lean_at_top is not None
+                         and rep.lean_at_top > rules.max_lean_at_top)
+    # Bending forward at the top also closes the hip angle. With straight knees that is
+    # "chest up" (not_upright), not "stand up tall", so the hip check is skipped then.
+    hip_short = rep.peak_hip > 0 and rep.peak_hip < hip_req and not bent_trunk_at_top
+    if not rep.reached_stand or rep.peak_knee < knee_req or hip_short:
         found.add(INCOMPLETE_STAND)
 
     if not rep.reached_seat or (rep.min_seat_gap is not None
                                 and rep.min_seat_gap > rules.seat_gap_ratio):
         found.add(NOT_SEATED)
 
-    if rep.reached_stand and rep.lean_at_top is not None and rep.lean_at_top > rules.max_lean_at_top:
+    if bent_trunk_at_top:
         found.add(NOT_UPRIGHT)
 
     if rep.max_lean_rising is not None and rep.max_lean_rising < rules.min_forward_lean:
