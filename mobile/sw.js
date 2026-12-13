@@ -5,7 +5,7 @@
  * future report uploads never pass through this worker, and no image data is
  * cached: the app stores only numeric session summaries in localStorage.
  */
-const VERSION = "standwell-v1.12-public";
+const VERSION = "standwell-v1.13-public";
 // Precache trade-off: with the vendored MediaPipe runtime and both pose models
 // the full shell is ~44 MB, which is heavy for a first install. We still
 // precache everything: the app must open offline on first launch and every
@@ -18,7 +18,7 @@ const SHELL = [
   "./index.html",
   "./manifest.webmanifest",
   "./css/app.css",
-  "./css/app.css?v=1.12",
+  "./css/app.css?v=1.13",
   "./css/report.css",
   "./report.html",
   "./assets/icons/icon-192.png",
@@ -42,15 +42,15 @@ const SHELL = [
   "./js/core/pipeline.js",
   "./js/core/synthetic.js",
   "./js/platform/camera.js",
-  "./js/platform/camera.js?v=1.12",
+  "./js/platform/camera.js?v=1.13",
   "./js/platform/pose.js",
   "./js/app/storage.js",
   "./js/app/settings.js",
   "./js/app/voice.js",
-  "./js/app/voice.js?v=1.12",
+  "./js/app/voice.js?v=1.13",
   "./js/app/draw.js",
   "./js/app/app.js",
-  "./js/app/app.js?v=1.12",
+  "./js/app/app.js?v=1.13",
   "./js/app/report.js",
   // MediaPipe Tasks Vision runtime (vendored, no CDN). FilesetResolver picks
   // vision_wasm_internal.* for this app; the *_module_internal.* build is not

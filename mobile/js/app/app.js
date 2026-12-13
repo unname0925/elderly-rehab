@@ -20,11 +20,11 @@ import { STOP_REASONS } from "../core/session.js";
 import { TRACKING_HINT, TRACKING_STATE, TrackingGuard } from "../core/trackingGuard.js";
 import { LiveCoach } from "../core/coach.js";
 import { makeCalibration } from "../core/types.js";
-import { Camera } from "../platform/camera.js?v=1.12";
+import { Camera, cameraPermissionHelp, readCameraPermission } from "../platform/camera.js?v=1.13";
 import { PoseEngine } from "../platform/pose.js";
 import { Store, downloadText } from "./storage.js";
 import { buildQuickLink, parseDeepLink, resumeMode, weeklyNarrative } from "./settings.js";
-import { parseVoiceCommand, Voice, VoiceCommander } from "./voice.js?v=1.12";
+import { parseVoiceCommand, Voice, VoiceCommander } from "./voice.js?v=1.13";
 import { drawFrame, prepareCanvas } from "./draw.js";
 
 const $ = (id) => document.getElementById(id);
@@ -50,7 +50,7 @@ const COACHING_NOTE = {
 };
 
 // Shown on the home screen; keep in step with sw.js VERSION for demo sanity checks.
-const APP_VERSION = "v1.12";
+const APP_VERSION = "v1.13";
 // A resumed calibration is only reused while it is plausibly the same person
 // on the same chair. The age limit lives in config.js (est.).
 const RESUME_MAX_AGE_MS = CONFIG.quickMode.calibMaxAgeDays * 24 * 60 * 60 * 1000;
@@ -79,6 +79,7 @@ const state = {
   camera: new Camera(),
   poseEngine: null,
   cameraAttempt: null,
+  cameraDiagnostic: null,
   pipeline: null,
   currentPose: null,
   features: null,
@@ -358,7 +359,7 @@ function init() {
   showScreen("home");
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("sw.js?v=1.12").catch(() => {});
+    navigator.serviceWorker.register("sw.js?v=1.13").catch(() => {});
   }
 }
 
@@ -648,11 +649,12 @@ function confirmSafetyGate() {
   if (!state.telemetry) state.telemetry = newTelemetry();
   state.telemetry.safety_confirmed = Date.now();
   doStartSession(pending.mode, pending.source, pending.calib);
-  // The microphone is opt-in on its own tap after the camera is ready.
-  // Competing camera and microphone permission prompts can obscure each other.
+  // Chair confirmation never requests media. The next, explicit tap requests
+  // only camera, without triggering speech synthesis or recognition.
 }
 
 function doStartSession(mode, source, calib) {
+  state.cameraDiagnostic = null;
   if (state.running || state.cameraAttempt) stopResources();
   state.mode = mode;
   state.source = source;
@@ -689,7 +691,9 @@ function doStartSession(mode, source, calib) {
   hideCue();
   $("countdown").hidden = true;
   $("stage-empty").hidden = true;
+  $("stage-empty").classList.remove("camera-model-loading");
   $("stage-empty-actions").hidden = true;
+  $("camera-help").hidden = true;
   $("setup-error").hidden = true;
   $("chair-confirm").checked = false;
   $("hud-reps").textContent = "0";
@@ -708,17 +712,33 @@ function doStartSession(mode, source, calib) {
   state.voice.warmup();
 
   if (source === "synthetic") startSynthetic(calib);
-  else startCamera(calib);
+  else if (state.skipSetup) startCamera(calib);
+  else showCameraStart();
+}
+
+function showCameraStart() {
+  state.voice.cancel();
+  $("stage-wrap").style.aspectRatio = "16 / 9";
+  $("camera-spinner").hidden = true;
+  $("stage-empty-text").textContent = "接下來只會請求相機，不會開啟麥克風。";
+  $("btn-camera-retry").textContent = "開啟相機";
+  $("camera-direct-link").hidden = true;
+  $("stage-empty-actions").hidden = false;
+  $("stage-empty").hidden = false;
+  $("btn-camera-retry").focus({ preventScroll: true });
 }
 
 async function startCamera(calib) {
+  state.cameraDiagnostic = null;
   const attempt = {};
   state.cameraAttempt = attempt;
   const wasCancelled = () => state.cameraAttempt !== attempt;
   let poseEngine = null;
   let initializingModel = false;
   $("stage-empty").hidden = false;
-  $("stage-empty-text").textContent = "正在開啟相機…請在瀏覽器提示中點「允許」。";
+  $("stage-empty").classList.remove("camera-model-loading");
+  $("camera-help").hidden = true;
+  $("stage-empty-text").textContent = "正在開啟相機…如果瀏覽器詢問，請點「允許」。";
   $("camera-spinner").hidden = false;
   $("stage-empty-actions").hidden = true;
   $("camera-direct-link").hidden = true;
@@ -731,6 +751,9 @@ async function startCamera(calib) {
     const { width, height } = await state.camera.start(state.video);
     if (wasCancelled()) return;
     initializingModel = true;
+    prepareCanvas($("stage"), width, height);
+    $("stage-wrap").style.aspectRatio = `${width} / ${height}`;
+    $("stage-empty").classList.add("camera-model-loading");
     $("stage-empty-text").textContent = "相機已開啟，正在載入動作辨識模型…";
     poseEngine = new PoseEngine();
     await poseEngine.init({
@@ -738,9 +761,8 @@ async function startCamera(calib) {
       config: CONFIG,
     });
     if (wasCancelled()) return;
-    prepareCanvas($("stage"), width, height);
-    $("stage-wrap").style.aspectRatio = `${width} / ${height}`;
     $("stage-empty").hidden = true;
+    $("stage-empty").classList.remove("camera-model-loading");
     state.pipeline = new AssessmentPipeline(CONFIG, { mode: state.mode, calib });
     state.poseEngine = poseEngine;
     state.clockStart = performance.now();
@@ -766,10 +788,14 @@ async function startCamera(calib) {
       ? "相機能開啟，但動作辨識模型沒有載入成功。請確認網路連線，或重新整理網頁再試。"
       : err?.message || "無法開啟相機。";
     $("stage-empty").hidden = false;
+    $("stage-empty").classList.remove("camera-model-loading");
+    $("stage-wrap").style.aspectRatio = "16 / 9";
     $("stage-empty-text").textContent = message;
     $("camera-spinner").hidden = true;
+    $("btn-camera-retry").textContent = "重試相機";
     $("stage-empty-actions").hidden = false;
-    if (window.self !== window.top && location.protocol === "https:") {
+    const embedded = window.self !== window.top;
+    if (embedded && location.protocol === "https:") {
       $("camera-direct-link").href = location.href;
       $("camera-direct-link").hidden = false;
     }
@@ -777,6 +803,25 @@ async function startCamera(calib) {
     $("btn-skip-calib").disabled = true;
     if (!$("setup-voice").hidden && state.voiceCommander.supported) {
       renderVoiceStatus("setup", "camera-first");
+    }
+    if (!initializingModel) {
+      // Keep the retry button responsive. A late diagnostic must not replace
+      // the current retry or appear after the person has left setup.
+      state.cameraAttempt = null;
+      const errorState = { code: err?.code, userAgent: navigator.userAgent, embedded };
+      const diagnostic = {};
+      state.cameraDiagnostic = diagnostic;
+      const render = (permission) => {
+        if (state.cameraDiagnostic !== diagnostic) return;
+        const help = cameraPermissionHelp({ ...errorState, permission });
+        if (!help) return;
+        $("camera-help-check").textContent = help.status;
+        $("camera-help-next").textContent = help.next;
+        $("camera-help-code").textContent = `診斷代碼：${help.label}`;
+        $("camera-help").hidden = false;
+      };
+      render("unknown");
+      if (errorState.code === "denied") void readCameraPermission().then(render);
     }
   } finally {
     if (state.poseEngine !== poseEngine) poseEngine?.close();
@@ -1449,6 +1494,7 @@ function stopResources() {
   if (state.raf) cancelAnimationFrame(state.raf);
   state.raf = null;
   state.cameraAttempt = null;
+  state.cameraDiagnostic = null;
   state.camera.stop();
   state.poseEngine?.close();
   state.poseEngine = null;
