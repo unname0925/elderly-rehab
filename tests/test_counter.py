@@ -73,3 +73,23 @@ def test_lowering_time_measured():
     _, reps = run(hold(95, 1) + rep(lower_s=2.0))
     # Measured between the two thresholds, so a bit shorter than the full 2 s descent.
     assert 1.2 < reps[0].lowering_s < 2.0
+
+
+def test_single_frame_wrist_spike_is_not_arm_support():
+    from rehab.assess import assess
+    from rehab.config import RuleConfig
+    fr = frames(hold(95, 1) + rep())
+    fr[40].wrist_ratio = 1.2                          # one mis-detected wrist mid-rise
+    c = SitToStandCounter(CounterConfig())
+    reps = [r for r in (c.update(f) for f in fr) if r]
+    assert len(reps) == 1 and reps[0].max_wrist_ratio < 0.6
+    assert assess(reps[0], RuleConfig()).label != "arm_support"
+
+
+def test_sustained_wrist_is_arm_support():
+    fr = frames(hold(95, 1) + rep())
+    for f in fr[40:44]:
+        f.wrist_ratio = 1.2
+    c = SitToStandCounter(CounterConfig())
+    reps = [r for r in (c.update(f) for f in fr) if r]
+    assert abs(reps[0].max_wrist_ratio - 1.2) < 1e-9

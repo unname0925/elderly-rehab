@@ -5,4 +5,5 @@ opencv-contrib-python==4.14.0.94   # comes with mediapipe; do NOT also install o
 numpy==2.4.6
 scikit-learn==1.9.1                # evaluate.py
 matplotlib>=3.9                    # evaluate.py (confusion matrix figure)
+tkinterdnd2==0.7.0                 # gui.py drag-and-drop (optional: click-to-choose works without)
 pytest>=8                          # tests

@@ -10,6 +10,7 @@ Half-done movements still end a rep, so assess.py can name the mistake:
   * rising, then sinking back before reaching STAND  -> reached_stand = False
   * lowering, then rising again before reaching SIT   -> reached_seat  = False
 """
+from collections import deque
 from dataclasses import dataclass
 
 from .config import CounterConfig
@@ -54,6 +55,9 @@ class SitToStandCounter:
         self._holds: dict[str, _Hold] = {}
         self._lower_start_t: float | None = None
         self._trough = (float("inf"), 0, 0.0)   # (knee, frame, t) lowest point while lowering
+        # Wrist distance counts only when it holds for debounce_frames frames in a row,
+        # so a single mis-detected wrist cannot turn a rep into arm_support.
+        self._wrist_win: deque = deque(maxlen=self.cfg.debounce_frames)
 
     # --------------------------------------------------------------- helpers
     def _held(self, name: str, cond: bool, f: FrameFeatures) -> _Hold | None:
@@ -94,8 +98,8 @@ class SitToStandCounter:
         r.peak_knee = max(r.peak_knee, f.knee)
         if f.hip is not None:
             r.peak_hip = max(r.peak_hip, f.hip)
-        if f.wrist_ratio is not None:
-            r.max_wrist_ratio = max(r.max_wrist_ratio or 0.0, f.wrist_ratio)
+        if f.wrist_ratio is not None and len(self._wrist_win) == self._wrist_win.maxlen:
+            r.max_wrist_ratio = max(r.max_wrist_ratio or 0.0, min(self._wrist_win))
         if f.trunk_lean is not None:
             if self.state == RISING:
                 r.max_lean_rising = max(r.max_lean_rising or 0.0, f.trunk_lean)
@@ -116,12 +120,17 @@ class SitToStandCounter:
     def update(self, f: FrameFeatures) -> RepEvent | None:
         """Feed one frame; returns a finished RepEvent when a rep ends, else None."""
         if not f.valid or f.knee is None:
+            self._wrist_win.clear()
             # Hold the state through short dropouts; drop the rep after a long one.
             if self.last_valid_t is not None and f.t - self.last_valid_t > self.cfg.max_invalid_s:
                 self.rep = None
                 self._go(UNKNOWN)
             return None
         self.last_valid_t = f.t
+        if f.wrist_ratio is None:
+            self._wrist_win.clear()
+        else:
+            self._wrist_win.append(f.wrist_ratio)
         knee = f.knee
         done: RepEvent | None = None
 

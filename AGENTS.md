@@ -41,6 +41,7 @@ pip install -r requirements.txt          # Python 3.12；Intel Mac 用 requireme
 python -m pytest -q                      # 單元測試，不需要鏡頭，改完程式一定要跑
 python main.py                           # 鏡頭 0，訓練模式，會先校正（坐 2 秒、站 2 秒）
 python main.py --source data/videos/x.mp4 --no-display   # 無視窗跑影片
+python gui.py                            # 拖入錄好的影片 → 輸出疊圖影片（demo 用，不取代鏡頭版）
 python evaluate.py --videos data/videos --labels data/labels   # 產生實驗數字
 python scripts/label_tool.py data/videos/x.mp4                 # 標註工具
 ```
@@ -55,6 +56,7 @@ counter.SitToStandCounter ──RepEvent──▶ assess.assess() ──Assessme
 | 檔案 | 職責 | 負責角色 |
 | --- | --- | --- |
 | `main.py` | 入口、校正流程、模式切換、錄影、鍵盤 | A |
+| `gui.py`、`rehab/video_render.py` | 影片 demo 視窗：錄好的影片 → 疊圖影片 + 摘要畫面（兩階段、整段自動校正） | A |
 | `rehab/capture.py` | 鏡頭或影片讀取、時間戳 | A |
 | `rehab/config.py` | **所有門檻與參數**（唯一出處） | A（數值由 C 調） |
 | `rehab/datatypes.py` | 模組之間傳遞的 dataclass（介面合約） | 全組，改前要先講 |
