@@ -53,11 +53,15 @@ class RuleConfig:
     full_stand_hip: float = 160.0          # (est.) peak hip angle (shoulder-hip-knee)
     stand_calib_tolerance: float = 5.0     # accept peak >= calibrated standing angle - this
     seat_gap_ratio: float = 0.05           # (est.) hip within 5% of body height of seat level
-    min_forward_lean: float = 25.0         # (est.) peak trunk lean while rising; normal ~38-42
+    min_forward_lean: float = 15.0         # (est.) peak trunk lean while rising. Elderly ~38-42;
+                                           # first recording (1 young member): correct 19-31,
+                                           # deliberate low lean 3-10
     max_lean_at_top: float = 15.0          # (est.) trunk lean when standing
     max_wrist_shoulder_ratio: float = 0.6  # (est.) wrist-shoulder distance / torso length
-    min_lowering_s: float = 0.8            # training mode only; measured between the two
-                                           # hysteresis thresholds (full descent ~1.2 s)
+    min_lowering_s: float = 0.45           # (est.) training mode only; measured between the two
+                                           # hysteresis thresholds, so shorter than the full
+                                           # descent. First recording: controlled 0.58-0.92,
+                                           # deliberate drop 0.20-0.28
 
 
 @dataclass
