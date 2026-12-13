@@ -69,6 +69,7 @@ class FeatureExtractor:
 
     def __init__(self, cfg: Config):
         self.vis = cfg.pose.visibility_valid
+        self.far_vis = cfg.pose.far_side_visibility
         self.side_picker = SidePicker(cfg.pose.side_switch_margin)
         s = cfg.smoothing
         self.filters = {k: OneEuro(s.min_cutoff, s.beta, s.d_cutoff)
@@ -99,6 +100,11 @@ class FeatureExtractor:
         joints = {name: pt(name) for name in idx if ok(name)}
         if V[NOSE] >= self.vis:
             joints["nose"] = tuple(P[NOSE])
+        # Far-side limbs, for drawing only (often occluded and guessed in a side view).
+        far = SIDE_IDX["right" if side == "left" else "left"]
+        for name, i in far.items():
+            if V[i] >= self.far_vis:
+                joints["far_" + name] = tuple(P[i])
 
         feats = FrameFeatures(frame_idx, t, valid=False, side=side, joints=joints)
         feats.facing = self._facing(joints)

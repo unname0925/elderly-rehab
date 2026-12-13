@@ -56,3 +56,16 @@ def test_feature_extractor_standing_side_view():
 def test_feature_extractor_invalid_when_knee_hidden():
     pose = _pose({L_SHOULDER: (600, 200), L_HIP: (600, 400), L_ANKLE: (600, 700)})
     assert not FeatureExtractor(Config()).update(pose, 0, 0.0).valid
+
+
+def test_far_side_is_drawn_but_not_measured():
+    from rehab.landmarks import R_HIP, R_KNEE
+    near = {L_SHOULDER: (600, 200), L_HIP: (600, 400), L_KNEE: (600, 550), L_ANKLE: (600, 700)}
+    f0 = FeatureExtractor(Config()).update(_pose(near), 0, 0.0)
+    pose = _pose(near)
+    pose.points[R_HIP], pose.visibility[R_HIP] = (640, 410), 0.4      # weak but drawable
+    pose.points[R_KNEE], pose.visibility[R_KNEE] = (700, 520), 0.1    # too weak: skipped
+    f = FeatureExtractor(Config()).update(pose, 0, 0.0)
+    assert f.side == "left"
+    assert f.joints["far_hip"] == (640, 410) and "far_knee" not in f.joints
+    assert (f.knee, f.hip, f.trunk_lean) == (f0.knee, f0.hip, f0.trunk_lean)

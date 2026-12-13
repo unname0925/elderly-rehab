@@ -66,15 +66,32 @@ def arrow(img, start, direction, length: float, color=YELLOW) -> None:
     cv2.arrowedLine(img, p0, p1, color, t, cv2.LINE_AA, tipLength=0.35)
 
 
+FAR_GREY = (150, 150, 150)
+# Lines joining the two sides, so the far limbs attach to the body.
+CROSS_BONES = [("shoulder", "far_shoulder"), ("hip", "far_hip")]
+
+
+def draw_far_side(img, j: dict) -> None:
+    """Far-side limbs: thin grey, under the near side. Display only (not measured)."""
+    far_bones = [("far_" + a, "far_" + b) for a, b in BONES] + CROSS_BONES
+    for a, b in far_bones:
+        if a in j and b in j:
+            cv2.line(img, tuple(map(int, j[a])), tuple(map(int, j[b])), FAR_GREY, 3, cv2.LINE_AA)
+    for name, p in j.items():
+        if name.startswith("far_"):
+            cv2.circle(img, tuple(map(int, p)), 5, FAR_GREY, -1, cv2.LINE_AA)
+
+
 def draw_skeleton(img, f: FrameFeatures) -> None:
     j = f.joints
+    draw_far_side(img, j)
     for a, b in BONES:
         if a in j and b in j:
             pa, pb = tuple(map(int, j[a])), tuple(map(int, j[b]))
             cv2.line(img, pa, pb, BLACK, 9, cv2.LINE_AA)
             cv2.line(img, pa, pb, WHITE, 4, cv2.LINE_AA)
     for name, p in j.items():
-        if name == "nose":
+        if name == "nose" or name.startswith("far_"):
             continue
         cv2.circle(img, tuple(map(int, p)), 9, BLACK, -1, cv2.LINE_AA)
         cv2.circle(img, tuple(map(int, p)), 6, YELLOW if name == "knee" else GREEN, -1, cv2.LINE_AA)
@@ -127,7 +144,8 @@ class Overlay:
         rw, rh = text_size(reps, 0.9 * fs, 3)
         cw, ch = text_size(corr, 0.75 * fs, 3)
         pad = int(16 * u)
-        panel(img, 0, 0, max(rw, cw) + 2 * pad, rh + ch + 3 * pad + int(8 * u))
+        panel_r, panel_b = max(rw, cw) + 2 * pad, rh + ch + 3 * pad + int(8 * u)
+        panel(img, 0, 0, panel_r, panel_b)
         text(img, reps, (pad, pad + rh), 0.9 * fs, WHITE, 3)
         text(img, corr, (pad, 2 * pad + rh + ch + int(4 * u)), 0.75 * fs, GREEN, 3)
 
@@ -135,9 +153,12 @@ class Overlay:
         right = [hud.get("mode", "")]
         if hud.get("timer") is not None:
             right.append(f"Time: {max(0.0, hud['timer']):.0f} s")
+        top = 0
+        if any(w - text_size(line, 0.55 * fs)[0] - pad < panel_r + pad for line in right):
+            top = panel_b                            # narrow (portrait) frame: go below the panel
         for i, line in enumerate(right):
             tw, th = text_size(line, 0.55 * fs)
-            text(img, line, (w - tw - pad, pad + th + i * (th + pad)), 0.55 * fs)
+            text(img, line, (w - tw - pad, top + pad + th + i * (th + pad)), 0.55 * fs)
         small = f"{hud.get('state', '')}  {hud.get('fps', 0):.0f} FPS"
         text(img, small, (10, h - 12), 0.5 * u, GREY, 1)
 
@@ -150,7 +171,7 @@ class Overlay:
                 arrow(img, f.joints[joint], vec, 0.14 * h)
 
         if t < self.check_until:
-            check_mark(img, (w - int(120 * u), int(190 * u)), int(150 * u))
+            check_mark(img, (w - int(120 * u), top + int(190 * u)), int(150 * u))
 
         # Bottom banner: one message at a time. A prompt (calibration, visibility)
         # overrides the rep cue.

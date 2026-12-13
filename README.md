@@ -32,7 +32,7 @@ python -m venv .venv
 .venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt    # Intel Mac: requirements-intel-mac.txt
 python scripts/download_models.py  # skip if models/*.task is already in the repo
-python -m pytest -q                # 28 tests, no camera needed
+python -m pytest -q                # unit tests, no camera needed
 ```
 
 Do **not** follow online tutorials that use `mp.solutions.pose`: it was removed from
@@ -62,6 +62,24 @@ A CSV log of every rep is saved to `outputs/`.
    drop onto the seat. Each one shows its arrow and cue.
 6. Press `q`: the session summary appears.
 7. Fallback: `python main.py --source data/videos/demo.mp4`.
+
+### Video demo window (recorded videos)
+
+For a demo without a live camera, turn recorded side-view videos into overlaid videos:
+
+```bash
+python gui.py                      # Windows: or double-click run_gui.bat
+```
+
+Drop video files on the window (or click it to choose them), pick Training or
+30-second test, and wait. Each video becomes `outputs/<name>_overlay.mp4` (H.264, plays in
+PowerPoint and on phones) with the skeleton, knee angle, rep count, cues, arrows and a
+4-second summary screen at the end, plus a per-rep CSV. Calibration is estimated from
+the whole video, so start and end the clip seated and trim walking in and out.
+Any input (4K, 60 or 120 fps, portrait or landscape) is first brought to the live-camera
+standard, long side 1280 px and at most 30 fps (`VideoInputConfig` in `rehab/config.py`), so
+the rules see the same frame rate as the camera; the output has the same size and rate.
+Drag-and-drop uses `tkinterdnd2` (in `requirements.txt`); without it, click to choose files.
 
 ## Mobile app (PWA) prototype
 
@@ -106,11 +124,13 @@ per role: [docs/ai-tasks.md](docs/ai-tasks.md).
 
 ```
 main.py            live app
+gui.py             demo window: recorded video -> overlaid video
 evaluate.py        accuracy + timing numbers from labelled videos
 rehab/             pipeline modules (see table above)
   datatypes.py     dataclasses passed between modules
   landmarks.py     landmark indices, camera-facing side
   calibration.py   per-user seated / standing reference
+  video_render.py  two-pass video -> overlaid video (used by gui.py)
 scripts/           download_models.py, label_tool.py
 tests/             unit tests on synthetic data
 data/              labels (videos are shared outside git)

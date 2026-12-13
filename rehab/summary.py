@@ -40,7 +40,8 @@ class Summary:
         code = max(ERRORS, key=lambda e: counts.get(e, 0))
         return CUES[code]
 
-    def render(self, width: int, height: int, extra_lines: list[str] | None = None) -> np.ndarray:
+    def render(self, width: int, height: int, extra_lines: list[str] | None = None,
+               footer: str | None = "Press any key to close") -> np.ndarray:
         img = np.full((height, width, 3), (40, 32, 24), np.uint8)
         s = height / 720
         y = 80 * s
@@ -62,7 +63,8 @@ class Summary:
             text(img, f"Tip for next time: {tip}", (40 * s, y + 20 * s), 1.0 * s, YELLOW, 2)
         elif self.reps:
             text(img, "Great job - every rep was correct!", (40 * s, y + 20 * s), 1.0 * s, GREEN, 2)
-        text(img, "Press any key to close", (40 * s, height - 30 * s), 0.7 * s, GREY, 1)
+        if footer:
+            text(img, footer, (40 * s, height - 30 * s), 0.7 * s, GREY, 1)
         return img
 
     def save_csv(self, out_dir: Path) -> Path:

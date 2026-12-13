@@ -17,6 +17,8 @@ class PoseConfig:
     min_tracking_confidence: float = 0.5
     visibility_valid: float = 0.5          # landmark counts as valid
     side_switch_margin: float = 0.2        # summed-visibility gap needed to switch side
+    far_side_visibility: float = 0.3       # (est.) far-side limbs drawn faintly above this;
+                                           # display only, never used for angles or rules
 
     @property
     def model_path(self) -> Path:
@@ -78,6 +80,15 @@ class TestModeConfig:
 
 
 @dataclass
+class VideoInputConfig:
+    # Recorded videos (gui.py) are brought to the live-camera standard before analysis,
+    # whatever the phone recorded (e.g. 1080x1920 @ 60 fps): same frame rate as the
+    # camera, so debounce and timing rules behave the same, and ~3x faster.
+    max_side: int = 1280                   # long side, px (1280x720 / 720x1280); never upscaled
+    max_fps: float = 30.0                  # higher rates keep every n-th frame (60 -> 30)
+
+
+@dataclass
 class Config:
     pose: PoseConfig = field(default_factory=PoseConfig)
     smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
@@ -85,6 +96,7 @@ class Config:
     rules: RuleConfig = field(default_factory=RuleConfig)
     feedback: FeedbackConfig = field(default_factory=FeedbackConfig)
     test_mode: TestModeConfig = field(default_factory=TestModeConfig)
+    video_input: VideoInputConfig = field(default_factory=VideoInputConfig)
 
 
 # CDC STEADI 30-Second Chair Stand: a score BELOW these is below average.

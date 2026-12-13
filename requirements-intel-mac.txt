@@ -5,4 +5,5 @@ opencv-contrib-python==4.10.0.84
 protobuf==4.25.3
 scikit-learn==1.6.1
 matplotlib>=3.8,<3.10
+tkinterdnd2==0.7.0
 pytest>=8
