@@ -88,17 +88,15 @@
 | 錯誤代碼 | 規則 | 量法（側面，取靠鏡頭那一側） | 起始門檻 | 回饋 |
 | --- | --- | --- | --- | --- |
 | `arm_support` | No arm support | 近側手腕到肩膀的距離 ÷ 軀幹長 | > 0.6 判為用手撐（估計） | 提示：Hands on opposite shoulders |
-| `incomplete_stand` | Full stand | 頂點的膝角（髖-膝-踝）與髖角（肩-髖-膝） | 膝 ≥ 165°、髖 ≥ 160°（估計；校正後不超過本人站直時 − 5°）。膝已伸直、只因彎腰使髖角不足時，改判 `not_upright` | 向上箭頭：Stand up tall |
+| `incomplete_stand` | Full stand | 頂點的膝角（髖-膝-踝）與髖角（肩-髖-膝） | 膝 ≥ 165°、髖 ≥ 160°（估計；校正後不超過本人站直時 − 5°） | 向上箭頭：Stand up tall |
 | `not_seated` | Sit back down | 是否回到坐姿門檻，加上髖點接近校正時的座位高度 | 髖點與座位高度差 < 身高 5%（估計） | 向下箭頭：Sit all the way back down |
 | `not_upright` | Upright at the top | 頂點的軀幹前傾 | ≤ 15°（估計） | 肩膀處向後箭頭：Chest up, look forward |
-| `low_lean` | Enough forward lean | 起身過程中軀幹（肩-髖連線對垂直線）的最大前傾 | ≥ 15°（估計；長者正常約 38–42°。第一批錄影：年輕組員正確 19–31°、故意不前傾 3–10°） | 肩膀處向前箭頭：Nose over toes |
-| `fast_lowering` | Controlled lowering | 從站姿門檻降到坐姿門檻的時間 | ≥ 0.45 秒（估計），僅訓練模式（程式量的是兩門檻之間，比完整坐下短。第一批錄影：慢慢坐 0.58–0.92 秒、故意坐太快 0.20–0.28 秒） | 提示：Control the lowering |
+| `low_lean` | Enough forward lean | 起身過程中軀幹（肩-髖連線對垂直線）的最大前傾 | ≥ 25°（長者正常約 38–42°） | 肩膀處向前箭頭：Nose over toes |
+| `fast_lowering` | Controlled lowering | 從站姿門檻降到坐姿門檻的時間 | ≥ 0.8 秒，僅訓練模式（完整坐下約 1.2 秒，程式量的是兩門檻之間，所以較短） | 提示：Control the lowering |
 
 計次採個人校正的遲滯門檻：開始前先坐、站各一次，記下兩個膝角，門檻設為「坐姿 + 10°」與「站姿 − 10°」，
 依序跨過兩個門檻才算一下；兩門檻之間不改狀態，避免抖動重複計次。新狀態需連續 3 幀才切換。
-影片檔預設不做互動校正，改由 `calibration.from_series()` 從整段影片的膝角分布估計。`evaluate.py` 預設用**同一人的
-`pN_correct` 影片**來校正他的所有影片（`--calib person`）：只錄一種錯誤的影片（例如整支都沒站直）若拿自己校正，
-會把錯誤當成這個人的正常範圍。
+影片檔預設不做互動校正，改由 `calibration.from_series()` 從整段影片的膝角分布估計。
 
 原本「前傾 ≤ 45°」已拿掉：長者起身時本來就會前傾約 38–42°，這條規則會把正確動作判錯，
 所以改成「起身時要前傾夠」加「站直時要挺胸」兩條。

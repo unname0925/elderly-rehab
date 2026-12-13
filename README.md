@@ -63,6 +63,25 @@ A CSV log of every rep is saved to `outputs/`.
 6. Press `q`: the session summary appears.
 7. Fallback: `python main.py --source data/videos/demo.mp4`.
 
+## Mobile app (PWA) prototype
+
+A separate, product-oriented mobile version lives in [mobile/](mobile/). It keeps the same
+assessment core but runs as an installable PWA with a large-type interface for older adults,
+a camera setup check, guided calibration, a 30-second chair stand test, local-only session
+history, and a camera-free demo mode.
+
+```powershell
+cd mobile
+py -m http.server 8765 --bind 127.0.0.1
+# open http://127.0.0.1:8765/index.html
+# core tests: http://127.0.0.1:8765/tests.html
+```
+
+The Python app and its 12/14 code freeze are unchanged. The mobile app is deliberately
+positioned as general wellness / exercise-form feedback, not a medical device or diagnostic
+tool. See [mobile/README.md](mobile/README.md) and
+[mobile/docs/privacy-and-claims.md](mobile/docs/privacy-and-claims.md).
+
 ## Evaluation (Experimental Results slide)
 
 1. Record and label test videos: see [data/README.md](data/README.md).

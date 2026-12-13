@@ -1,8 +1,7 @@
 """Per-user calibration: seated and standing knee angle, seat height, body size.
 
 Live (main.py): the user sits still, then stands still, for a few seconds each.
-Offline (evaluate.py): estimated with percentiles from a whole video, by default the same
-person's correct clip (see evaluate.py --calib).
+Offline (evaluate.py): estimated from the whole video with percentiles.
 """
 import numpy as np
 
