@@ -67,83 +67,118 @@ export class Voice {
   }
 }
 
+/** Recognize whole commands only, never a substring of a negated sentence. */
+export function parseVoiceCommand(transcript) {
+  const text = String(transcript).normalize("NFKC").replace(/[\s\p{P}]/gu, "");
+  if (/^(請|请)?(開始|开始)(校正|校準|校准)$/.test(text)) return "calibrate";
+  if (/^(請|请)?(開始|开始)(訓練|训练|運動|运动)$/.test(text)) return "train";
+  if (/^(請|请)?(結束|结束|停止)$/.test(text)) return "stop";
+  if (/^(幫助|帮助)$/.test(text)) return "help";
+  return null;
+}
+
 /**
- * Voice-command listener for hands-free operation (accessibility).
- *
- * Uses the browser's Web Speech API (SpeechRecognition). Some browsers send
- * audio to a cloud service for recognition; the app never stores or uploads
- * audio itself. This is opt-in: the elder taps the microphone button to begin
- * listening, and tapping again stops it. A pulsing ring shows when active.
- *
- * Commands (zh-Hant):
- *   "開始校正" / "開始訓練" / "開始運動"  → open safety gate → calibration
- *   "結束" / "停止"                        → end the current session
- *   "幫助"                                 → speak available commands
- *
- * Display only: nothing here reaches Session/assess. Commands route through
- * the existing startSession/finishSession flows, so the safety gate and chair
- * confirmation still apply.
+ * Opt-in Web Speech listener. The app does not store voice recordings, but
+ * depending on browser, its speech service may process audio remotely.
+ * One bounded listening window; a browser ending in silence may be retried.
  */
 export class VoiceCommander {
-  constructor(voice) {
-    this.voice = voice;
+  constructor({
+    Recognition = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition,
+    timeoutMs = 60_000,
+    retryDelayMs = 350,
+    maxAttempts = 9,
+  } = {}) {
+    this.Recognition = Recognition;
+    this.supported = typeof Recognition === "function";
+    this.timeoutMs = timeoutMs;
+    this.retryDelayMs = retryDelayMs;
+    this.maxAttempts = maxAttempts;
     this.recognition = null;
     this.listening = false;
-    this.supported = false;
     this.onCommand = null;
-
-    const Constructor =
-      typeof globalThis !== "undefined" &&
-      (globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition);
-    if (Constructor) {
-      this.supported = true;
-      this.recognition = new Constructor();
-      this.recognition.lang = "zh-TW";
-      this.recognition.continuous = true;
-      this.recognition.interimResults = false;
-      this.recognition.onresult = (event) => {
-        const transcript = Array.from(event.results)
-          .map((r) => r[0].transcript)
-          .join("")
-          .trim();
-        if (!transcript || !this.onCommand) return;
-        this.onCommand(transcript);
-      };
-      this.recognition.onerror = () => {
-        // Recognition errors (no mic, network, not allowed) are not failures:
-        // voice is an enhancement. Stop listening silently.
-        this.stop();
-      };
-      this.recognition.onend = () => {
-        if (this.listening) this.stop();
-      };
-    }
+    this.onState = null;
+    this.timeout = null;
+    this.retry = null;
+    this.attempts = 0;
+    this.retryOnSilence = false;
   }
 
-  /** Start listening for commands. Returns false if unsupported. */
-  start() {
-    if (!this.supported || !this.recognition || this.listening) return false;
+  start({ retryOnSilence = false } = {}) {
+    if (this.listening) return false;
+    if (!this.supported) {
+      this.onState?.("unsupported");
+      return false;
+    }
+    this.listening = true;
+    this.retryOnSilence = retryOnSilence;
+    this.attempts = 0;
+    this.timeout = setTimeout(() => this.stop("timeout"), this.timeoutMs);
+    return this.open();
+  }
+
+  open() {
+    this.attempts += 1;
+    this.onState?.(this.attempts === 1 ? "starting" : "retrying");
     try {
-      this.recognition.start();
-      this.listening = true;
+      const recognition = new this.Recognition();
+      this.recognition = recognition;
+      const current = () => this.listening && this.recognition === recognition;
+      recognition.lang = "zh-TW";
+      recognition.continuous = true;
+      recognition.interimResults = false;
+      recognition.onstart = () => { if (current()) this.onState?.("listening"); };
+      recognition.onresult = (event) => {
+        for (let i = event.resultIndex ?? 0; current() && i < event.results.length; i++) {
+          const result = event.results[i];
+          if (result.isFinal === false) continue;
+          const transcript = result[0]?.transcript?.trim();
+          if (transcript) this.onCommand?.(transcript);
+        }
+      };
+      recognition.onerror = (event) => {
+        if (!current()) return;
+        // A no-speech error is immediately followed by an end event. Wait
+        // for end before retrying rather than starting a second capture.
+        if (event.error === "no-speech" && this.retryOnSilence) return;
+        this.stop(event.error === "no-speech" ? "timeout" : "error", event.error);
+      };
+      recognition.onend = () => {
+        if (!current()) return;
+        this.recognition = null;
+        if (this.retryOnSilence && this.attempts < this.maxAttempts) {
+          this.onState?.("retrying");
+          this.retry = setTimeout(() => {
+            if (this.listening) this.open();
+          }, this.retryDelayMs);
+        } else {
+          this.stop("timeout");
+        }
+      };
+      recognition.start();
       return true;
     } catch {
+      this.stop("error");
       return false;
     }
   }
 
-  /** Stop listening. */
-  stop() {
-    if (!this.recognition) return;
-    try {
-      this.recognition.stop();
-    } catch {
-      // ignore
-    }
+  stop(status = "idle", code) {
+    if (!this.listening) return;
     this.listening = false;
-  }
-
-  toggle() {
-    return this.listening ? this.stop() || false : this.start();
+    clearTimeout(this.timeout);
+    clearTimeout(this.retry);
+    this.timeout = null;
+    this.retry = null;
+    const recognition = this.recognition;
+    this.recognition = null;
+    try {
+      // Abort, not stop-to-transcribe: ignore late audio after the user exits.
+      if (recognition?.abort) recognition.abort();
+      else recognition?.stop();
+    } catch {
+      // A recognizer may have ended before we explicitly close it.
+    }
+    this.onState?.(status, code);
   }
 }

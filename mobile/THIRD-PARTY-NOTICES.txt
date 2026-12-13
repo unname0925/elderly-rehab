@@ -1,0 +1,5 @@
+MediaPipe Tasks Vision and BlazePose GHUM Pose Landmarker model bundles (lite and full)
+Copyright Google LLC and contributors. Apache License, Version 2.0.
+See LICENSE-MediaPipe.txt for the license text.
+SDK: https://github.com/google-ai-edge/mediapipe
+Models: https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker#models

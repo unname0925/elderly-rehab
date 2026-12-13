@@ -5,7 +5,7 @@
  * future report uploads never pass through this worker, and no image data is
  * cached: the app stores only numeric session summaries in localStorage.
  */
-const VERSION = "standwell-v1.10";
+const VERSION = "standwell-v1.12-public";
 // Precache trade-off: with the vendored MediaPipe runtime and both pose models
 // the full shell is ~44 MB, which is heavy for a first install. We still
 // precache everything: the app must open offline on first launch and every
@@ -16,9 +16,9 @@ const VERSION = "standwell-v1.10";
 const SHELL = [
   "./",
   "./index.html",
-  "./tests.html",
   "./manifest.webmanifest",
   "./css/app.css",
+  "./css/app.css?v=1.12",
   "./css/report.css",
   "./report.html",
   "./assets/icons/icon-192.png",
@@ -42,14 +42,16 @@ const SHELL = [
   "./js/core/pipeline.js",
   "./js/core/synthetic.js",
   "./js/platform/camera.js",
+  "./js/platform/camera.js?v=1.12",
   "./js/platform/pose.js",
   "./js/app/storage.js",
   "./js/app/settings.js",
   "./js/app/voice.js",
+  "./js/app/voice.js?v=1.12",
   "./js/app/draw.js",
   "./js/app/app.js",
+  "./js/app/app.js?v=1.12",
   "./js/app/report.js",
-  "./js/tests/core.test.js",
   // MediaPipe Tasks Vision runtime (vendored, no CDN). FilesetResolver picks
   // vision_wasm_internal.* for this app; the *_module_internal.* build is not
   // requested anywhere today, but it is vendored, so precache both wasm builds
@@ -77,7 +79,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith("standwell-") && key !== VERSION).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -89,18 +91,18 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigations: try the network, then fall back to the cached shell so the
-  // app opens offline even if the URL has a query string.
+  // Revalidate every navigation online. Keep separate offline copies of
+  // the app and report, so visiting the report won't replace the home screen.
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(VERSION).then((cache) => cache.put("./index.html", copy)).catch(() => {});
-          return response;
-        })
-        .catch(() => caches.match("./index.html")),
-    );
+    const scope = new URL(self.registration.scope);
+    const path = url.pathname.slice(scope.pathname.length);
+    const shell = path === "" || path === "index.html" || path === "index"
+      ? "./index.html" : /^report(?:\.html)?$/.test(path) ? "./report.html" : null;
+    if (!shell) return;
+    event.respondWith(fetch(request, { cache: "no-cache" }).catch(async () => {
+      const cache = await caches.open(VERSION);
+      return (await cache.match(shell)) || Response.error();
+    }));
     return;
   }
 

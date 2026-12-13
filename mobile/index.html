@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0F6B5C" />
   <meta name="description" content="坐站好：給長者的坐站運動教練。手機相機即時計次、提示動作、記錄 30 秒坐站表現。一般健康用途，非醫療診斷。" />
@@ -10,10 +11,9 @@
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/app.css?v=1.12" />
 </head>
 <body>
-  <video id="video" playsinline muted hidden></video>
   <canvas id="luma-canvas" width="64" height="36" hidden></canvas>
 
   <div id="app">
@@ -65,12 +65,13 @@
           </button>
           <!-- Voice activation (accessibility): tap to listen for zh-Hant
                commands such as「開始校正」。Hands-free for elders exercising alone. -->
-          <button id="btn-voice-mic" class="btn btn-ghost btn-xl" type="button"
-            aria-label="語音指令，點擊開始聆聽" aria-pressed="false">
+          <button id="btn-voice-mic" class="btn btn-ghost btn-xl btn-voice-mic" type="button"
+            aria-pressed="false" aria-describedby="home-voice-status">
             <span class="voice-mic-icon" aria-hidden="true">🎤</span>
             <span>語音：開始校正</span>
-            <small>說「開始校正」即可動手</small>
+            <small id="home-voice-label">點一下開始聆聽</small>
           </button>
+          <p id="home-voice-status" class="voice-status" role="status"></p>
         </div>
 
         <!-- Quick mode (FEAT-04): one decision only. -->
@@ -99,7 +100,7 @@
 
         <button id="btn-settings-home" class="btn btn-text" type="button">設定與隱私</button>
         <!-- Researcher hotkey target: triple-tap within 500 ms (undocumented). -->
-        <p id="app-version" class="app-version">v1.10</p>
+        <p id="app-version" class="app-version">v1.12</p>
       </section>
 
       <!-- ========================================================= SESSION -->
@@ -122,6 +123,7 @@
             <h2>先確認椅子</h2>
             <p>椅子穩固、不會滑動、沒有輪子。旁邊最好有人陪同。</p>
             <p class="muted">椅子不穩就先換一張，安全比運動重要。</p>
+            <p id="safety-voice-note" class="muted" hidden>會先請你允許相機。畫面出現後，可點「開啟語音校正」再說「開始校正」，也能直接手動校正。</p>
             <button id="btn-safety-confirm" class="btn btn-primary btn-block" type="button">
               椅子穩固，開始
             </button>
@@ -136,11 +138,13 @@
         </div>
 
         <div class="stage-wrap" id="stage-wrap">
+          <video id="video" playsinline muted autoplay aria-hidden="true"></video>
           <canvas id="stage"></canvas>
-          <div id="stage-empty" class="stage-empty" hidden>
-            <div class="spinner" aria-hidden="true"></div>
+          <div id="stage-empty" class="stage-empty" role="status" hidden>
+            <div id="camera-spinner" class="spinner" aria-hidden="true"></div>
             <p id="stage-empty-text">正在開啟相機…</p>
             <div id="stage-empty-actions" class="panel-actions" hidden>
+              <a id="camera-direct-link" class="btn btn-secondary btn-small" target="_blank" rel="noopener noreferrer" hidden>在新分頁開啟</a>
               <button id="btn-camera-retry" class="btn btn-secondary btn-small" type="button">重試相機</button>
               <button id="btn-demo-fallback" class="btn btn-ghost btn-small" type="button">使用示範模式</button>
             </div>
@@ -171,6 +175,11 @@
               <span>椅子穩固、沒有輪子與扶手，靠牆放置</span>
             </label>
             <div id="setup-error" class="inline-error" hidden></div>
+            <div id="setup-voice" class="setup-voice" hidden>
+              <button id="btn-setup-mic" class="btn btn-secondary btn-voice-mic" type="button"
+                aria-pressed="false" aria-describedby="setup-voice-status">開啟語音校正</button>
+              <p id="setup-voice-status" class="voice-status" role="status"></p>
+            </div>
             <div class="panel-actions">
               <button id="btn-calibrate" class="btn btn-primary" type="button" disabled>開始校正</button>
               <button id="btn-skip-calib" class="btn btn-ghost" type="button">跳過校正</button>
@@ -328,6 +337,7 @@
           <div class="card-head"><h2>關於</h2></div>
           <p class="muted">坐站好 v1.0 prototype。一般健康與運動形式回饋用途，不具診斷、治療、緩解、預防疾病或復健目的，也不取代醫療人員。</p>
           <p class="muted">使用 MediaPipe Pose Landmarker，在裝置上執行；預設不上傳影像。</p>
+          <p class="muted">使用語音指令時，瀏覽器可能使用線上語音辨識服務處理麥克風音訊；App 不儲存錄音。</p>
         </div>
       </section>
     </main>
@@ -335,6 +345,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="js/app/app.js"></script>
+  <script type="module" src="js/app/app.js?v=1.12"></script>
 </body>
 </html>

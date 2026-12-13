@@ -167,7 +167,10 @@ h3 { margin: 0 0 8px; font-size: 24px; line-height: 1.3; }
   overflow: hidden;
   box-shadow: var(--shadow);
 }
-#stage { width: 100%; height: 100%; display: block; }
+/* Keep the capture video in the visible stage. With display:none, some
+   mobile WebKit versions can grant permission but fail to deliver frames. */
+#video, #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#video { object-fit: contain; pointer-events: none; }
 .stage-empty {
   position: absolute; inset: 0;
   display: grid; place-content: center; justify-items: center;
@@ -389,6 +392,14 @@ input[type="number"], select {
 @keyframes voice-blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
+}
+/* The non-color listening status also works with reduced motion and screen readers. */
+.setup-voice { display: grid; gap: 8px; margin-block: 12px; }
+.setup-voice[hidden] { display: none; }
+.voice-status { margin: 0; color: var(--ink-2); line-height: 1.45; }
+.voice-status:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .btn-voice-mic.listening, .btn-voice-mic.listening .voice-mic-icon { animation: none; }
 }
 .btn-block { width: 100%; }
 .app-version {

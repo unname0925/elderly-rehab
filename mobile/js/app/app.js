@@ -20,11 +20,11 @@ import { STOP_REASONS } from "../core/session.js";
 import { TRACKING_HINT, TRACKING_STATE, TrackingGuard } from "../core/trackingGuard.js";
 import { LiveCoach } from "../core/coach.js";
 import { makeCalibration } from "../core/types.js";
-import { Camera } from "../platform/camera.js";
+import { Camera } from "../platform/camera.js?v=1.12";
 import { PoseEngine } from "../platform/pose.js";
 import { Store, downloadText } from "./storage.js";
 import { buildQuickLink, parseDeepLink, resumeMode, weeklyNarrative } from "./settings.js";
-import { Voice, VoiceCommander } from "./voice.js";
+import { parseVoiceCommand, Voice, VoiceCommander } from "./voice.js?v=1.12";
 import { drawFrame, prepareCanvas } from "./draw.js";
 
 const $ = (id) => document.getElementById(id);
@@ -50,12 +50,10 @@ const COACHING_NOTE = {
 };
 
 // Shown on the home screen; keep in step with sw.js VERSION for demo sanity checks.
-const APP_VERSION = "v1.10";
+const APP_VERSION = "v1.12";
 // A resumed calibration is only reused while it is plausibly the same person
 // on the same chair. The age limit lives in config.js (est.).
 const RESUME_MAX_AGE_MS = CONFIG.quickMode.calibMaxAgeDays * 24 * 60 * 60 * 1000;
-// Researcher hotkey: three taps on the version text, each within this window.
-const HOTKEY_WINDOW_MS = 500;
 // How long an encouragement line keeps the exercise panel before the live
 // coach line takes it back (est.; encourages are short and rare).
 const MESSAGE_HOLD_S = 3.0;
@@ -79,7 +77,8 @@ const state = {
   clockStart: 0,
   video: null,
   camera: new Camera(),
-  poseEngine: new PoseEngine(),
+  poseEngine: null,
+  cameraAttempt: null,
   pipeline: null,
   currentPose: null,
   features: null,
@@ -106,6 +105,7 @@ const state = {
   lastSource: "camera",
   voice: new Voice(true),
   voiceCommander: null,
+  voiceScope: null,
   store: new Store(),
   // FEAT-01: anonymous per-session timing log; never leaves the device.
   appOpenedAt: Date.now(),
@@ -125,6 +125,8 @@ const state = {
 
 /* ------------------------------------------------------------------ utils */
 function showScreen(name) {
+  if ((state.voiceScope === "home" && name !== "home") ||
+      (state.voiceScope === "setup" && name !== "session")) stopVoiceCommands();
   state.screen = name;
   for (const s of SCREENS) $(`screen-${s}`).classList.toggle("active", s === name);
   window.scrollTo({ top: 0, behavior: "auto" });
@@ -301,26 +303,6 @@ function telemetrySnapshot() {
   };
 }
 
-function researcherAdvance(step) {
-  if (!state.telemetry) state.telemetry = newTelemetry();
-  state.telemetry.assisted_steps.push(step);
-  if (state.screen === "home") {
-    state.skipSetup = true;
-    startSession("train", "camera");
-    return;
-  }
-  if (state.phase === "setup" && state.pipeline) {
-    state.skipSetup = true;
-    beginExercise(state.lastT, { countdown: false });
-    return;
-  }
-  if (state.phase === "calib_sit" || state.phase === "calib_stand") {
-    state.calib = null;
-    state.pipeline.beginSession(state.mode, null);
-    beginExercise(state.lastT, { countdown: usesCountdown(state.mode) });
-  }
-}
-
 function setCue(text, type, until) {
   state.cue = text;
   state.cueUntil = until;
@@ -363,7 +345,12 @@ function init() {
   $("input-model").value = p.model || "lite";
   state.voice.setEnabled(Boolean(p.voice));
   updateMuteButton();
-  state.voiceCommander = new VoiceCommander(state.voice);
+  state.voiceCommander = new VoiceCommander();
+  state.voiceCommander.onState = (status, code) => {
+    if (state.voiceScope) renderVoiceStatus(state.voiceScope, status, code);
+  };
+  state.voiceCommander.onCommand = handleVoiceCommand;
+  if (!state.voiceCommander.supported) renderVoiceStatus("home", "unsupported");
 
   applyDeepLink();
   bindEvents();
@@ -371,7 +358,7 @@ function init() {
   showScreen("home");
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js?v=1.12").catch(() => {});
   }
 }
 
@@ -415,61 +402,8 @@ function bindEvents() {
     );
   });
 
-  // Researcher hotkey: triple-tap the version text within 500 ms. Silent by
-  // design; used only to unblock a participant during baseline testing.
-  let taps = [];
-  $("app-version").addEventListener("click", () => {
-    const now = Date.now();
-    taps = taps.filter((t) => now - t <= HOTKEY_WINDOW_MS);
-    taps.push(now);
-    if (taps.length >= 3) {
-      taps = [];
-      researcherAdvance(state.screen === "home" ? "home" : state.phase);
-    }
-  });
-
-  // Voice commands (accessibility): opt-in via the microphone button on the
-  // home screen. A pulsing ring shows when listening. Recognised phrases map
-  // to the existing flows so the safety gate and chair confirmation still apply.
-  const mic = $("btn-voice-mic");
-  if (mic) {
-    mic.addEventListener("click", () => {
-      const on = state.voiceCommander.toggle();
-      mic.classList.toggle("listening", on);
-      mic.setAttribute("aria-pressed", String(on));
-      if (on) {
-        state.voice.speak("請說：開始校正、結束，或幫助。");
-      } else {
-        state.voice.speak("語音已關閉。");
-      }
-    });
-
-    state.voiceCommander.onCommand = (transcript) => {
-      const t = transcript.replace(/[，。？！]/g, "");
-      if (t.includes("開始校正") || t.includes("開始訓練") || t.includes("開始運動")) {
-        state.voice.speak("好的，開始校正。請先確認椅子穩固，然後點擊「椅子穩固，開始」。");
-        state.voiceCommander.stop();
-        if (mic) mic.classList.remove("listening");
-        if (mic) mic.setAttribute("aria-pressed", "false");
-        startSession("train", "camera");
-        return;
-      }
-      if (t.includes("結束") || t.includes("停止")) {
-        state.voice.speak("好的，結束運動。");
-        state.voiceCommander.stop();
-        if (mic) mic.classList.remove("listening");
-        if (mic) mic.setAttribute("aria-pressed", "false");
-        if (state.running) finishSession("使用者語音結束");
-        return;
-      }
-      if (t.includes("幫助")) {
-        state.voice.speak("可說：開始校正、結束、幫助。");
-        return;
-      }
-      // Unrecognised: speak once so the elder knows we heard something.
-      state.voice.speak("沒聽清楚，請再說一次。");
-    };
-  }
+  $("btn-voice-mic").addEventListener("click", () => toggleVoiceCommands("home"));
+  $("btn-setup-mic").addEventListener("click", () => toggleVoiceCommands("setup"));
 
   $("btn-safety-confirm").addEventListener("click", confirmSafetyGate);
   $("btn-safety-cancel").addEventListener("click", () => {
@@ -479,8 +413,7 @@ function bindEvents() {
 
   $("btn-exit").addEventListener("click", () => {
     if (!state.running) {
-      renderHome();
-      showScreen("home");
+      abortSession();
       return;
     }
     if (window.confirm("要結束這次運動嗎？")) {
@@ -498,8 +431,8 @@ function bindEvents() {
   });
 
   $("btn-calibrate").addEventListener("click", () => {
-    // A fresh saved calibration means the setup screen can skip the two-phase
-    // ritual; the user can still choose to recalibrate from settings.
+    if (!calibrationReady()) return;
+    // Preserve the existing manual shortcut when a recent calibration exists.
     if (state.calib) startWithSavedCalibration();
     else startCalibration();
   });
@@ -512,7 +445,12 @@ function bindEvents() {
   });
   $("btn-calib-cancel").addEventListener("click", abortSession);
   $("btn-finish").addEventListener("click", () => finishSession("使用者結束"));
-  $("btn-camera-retry").addEventListener("click", () => startSession(state.mode, "camera"));
+  $("btn-camera-retry").addEventListener("click", () => {
+    if (state.screen !== "session" || state.phase !== "setup" || state.source !== "camera" ||
+        state.running || state.cameraAttempt || !$("safety-gate").hidden) return;
+    // This tap is a new browser gesture, but the same acknowledged safety gate.
+    startCamera(state.calib);
+  });
   // Preserve the intended mode when the camera fails: a user who pressed
   // 「五次坐站」 must not silently land in a training demo.
   $("btn-demo-fallback").addEventListener("click", () =>
@@ -589,8 +527,90 @@ function bindEvents() {
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) state.voice.cancel();
+    if (document.hidden) {
+      stopVoiceCommands();
+      state.voice.cancel();
+    }
   });
+  window.addEventListener("pagehide", () => {
+    if (state.screen === "session" && state.source === "camera") abortSession();
+    else stopVoiceCommands();
+  });
+}
+
+function renderVoiceStatus(scope, status, code) {
+  const setup = scope === "setup";
+  const btn = $(setup ? "btn-setup-mic" : "btn-voice-mic");
+  const label = setup ? btn : $("home-voice-label");
+  const statusEl = $(setup ? "setup-voice-status" : "home-voice-status");
+  const active = ["starting", "listening", "retrying", "not-ready", "unrecognized"].includes(status);
+  btn.disabled = ["unsupported", "camera-first"].includes(status);
+  btn.classList.toggle("listening", active);
+  btn.setAttribute("aria-pressed", String(active));
+  label.textContent = active ? "停止聆聽" : setup ? "開啟語音校正" : "點一下開始聆聽";
+  const manual = "也可以手動按「開始校正」。";
+  const text = {
+    idle: setup ? "完成畫面檢查後，可點上方按鈕再說「開始校正」。" : "",
+    "camera-first": "請先允許相機、等畫面出現，再開啟語音校正。",
+    starting: "正在開啟麥克風，請在瀏覽器提示中允許。",
+    listening: setup ? "正在聆聽。完成畫面檢查後，請說「開始校正」。" : "正在聆聽。請說「開始訓練」。",
+    retrying: "正重新接續語音聆聽，請稍等。",
+    "not-ready": "聽到了，但還沒準備好。請完成畫面檢查及椅子確認，再說一次。",
+    unrecognized: setup ? "沒聽到「開始校正」，請再說一次。" : "沒聽清楚，請說「開始訓練」。",
+    timeout: setup ? "已停止聆聽。可以重新開啟語音，或手動按「開始校正」。" : "已停止聆聽，可再點一次語音按鈕。",
+    unsupported: setup ? "這個瀏覽器不支援語音辨識。" + manual : "這個瀏覽器不支援語音辨識，請手動按「開始訓練」。",
+    error: code === "not-allowed" || code === "service-not-allowed"
+      ? "無法使用麥克風，請確認瀏覽器權限。"
+      : code === "audio-capture" ? "找不到可用的麥克風。"
+      : code === "network" ? "語音辨識服務暫時無法連線。" : "無法開啟語音辨識。",
+  }[status] ?? "";
+  const message = status === "error" && setup ? text + manual : text;
+  if (statusEl.textContent !== message) statusEl.textContent = message;
+}
+
+function startVoiceCommands(scope) {
+  stopVoiceCommands();
+  state.voiceScope = scope;
+  // Cancel any synthesized cue before turning on the microphone.
+  state.voice.cancel();
+  state.voiceCommander.start({ retryOnSilence: scope === "setup" });
+}
+
+function stopVoiceCommands() {
+  state.voiceCommander?.stop();
+  state.voiceScope = null;
+}
+
+function toggleVoiceCommands(scope) {
+  if (scope === "setup" && (!state.running || state.phase !== "setup")) return;
+  if (state.voiceScope === scope && state.voiceCommander.listening) stopVoiceCommands();
+  else startVoiceCommands(scope);
+}
+
+function handleVoiceCommand(transcript) {
+  const command = parseVoiceCommand(transcript);
+  if (state.voiceScope === "setup" && state.screen === "session" &&
+      state.phase === "setup" && state.mode === "train" && state.source === "camera") {
+    if (command === "calibrate") {
+      // No queued starts: require readiness now rather than unexpectedly
+      // starting later when the image or chair setting changes.
+      if (!calibrationReady()) renderVoiceStatus("setup", "not-ready");
+      else startCalibration();
+    } else {
+      renderVoiceStatus("setup", "unrecognized");
+    }
+    return;
+  }
+  if (state.voiceScope !== "home" || state.screen !== "home") return;
+  if (command === "calibrate" || command === "train") {
+    startSession("train", "camera");
+  } else if (command === "stop") {
+    stopVoiceCommands();
+  } else if (command === "help") {
+    renderVoiceStatus("home", "listening");
+  } else {
+    renderVoiceStatus("home", "unrecognized");
+  }
 }
 
 /* ------------------------------------------------------------------ start */
@@ -599,6 +619,7 @@ function bindEvents() {
  * safety gate first (FEAT-03); demos and the researcher hotkey skip it.
  */
 function startSession(mode, source, calib, { sameAttempt = false } = {}) {
+  stopVoiceCommands();
   // A camera failure falling back to the demo is still the same attempt: keep
   // the timing log (and the safety confirmation) instead of starting over.
   if (!sameAttempt || !state.telemetry || state.telemetry.session_ended !== null) {
@@ -610,6 +631,7 @@ function startSession(mode, source, calib, { sameAttempt = false } = {}) {
     state.mode = mode;
     state.source = source;
     $("safety-gate").hidden = false;
+    $("safety-voice-note").hidden = mode !== "train" || !state.voiceCommander.supported;
     showScreen("session");
     state.voice.warmup();
     state.voice.speak("請確認椅子穩固、不會滑動。");
@@ -619,16 +641,19 @@ function startSession(mode, source, calib, { sameAttempt = false } = {}) {
 }
 
 function confirmSafetyGate() {
-  const pending = state.pendingStart || { mode: state.mode, source: "camera", calib: state.calib };
+  const pending = state.pendingStart;
+  if (!pending) return;
   state.pendingStart = null;
   $("safety-gate").hidden = true;
   if (!state.telemetry) state.telemetry = newTelemetry();
   state.telemetry.safety_confirmed = Date.now();
   doStartSession(pending.mode, pending.source, pending.calib);
+  // The microphone is opt-in on its own tap after the camera is ready.
+  // Competing camera and microphone permission prompts can obscure each other.
 }
 
 function doStartSession(mode, source, calib) {
-  if (state.running) stopResources();
+  if (state.running || state.cameraAttempt) stopResources();
   state.mode = mode;
   state.source = source;
   state.phase = "setup";
@@ -676,6 +701,10 @@ function doStartSession(mode, source, calib) {
   showScreen("session");
   setSessionPanel("setup");
   $("btn-calibrate").textContent = state.calib ? "開始運動（沿用上次校正）" : "開始校正";
+  $("btn-calibrate").disabled = true;
+  $("btn-skip-calib").disabled = true;
+  $("setup-voice").hidden = !(mode === "train" && source === "camera" && !state.skipSetup);
+  renderVoiceStatus("setup", state.voiceCommander.supported ? "camera-first" : "unsupported");
   state.voice.warmup();
 
   if (source === "synthetic") startSynthetic(calib);
@@ -683,30 +712,44 @@ function doStartSession(mode, source, calib) {
 }
 
 async function startCamera(calib) {
+  const attempt = {};
+  state.cameraAttempt = attempt;
+  const wasCancelled = () => state.cameraAttempt !== attempt;
+  let poseEngine = null;
+  let initializingModel = false;
   $("stage-empty").hidden = false;
-  $("stage-empty-text").textContent = "正在開啟相機…";
+  $("stage-empty-text").textContent = "正在開啟相機…請在瀏覽器提示中點「允許」。";
+  $("camera-spinner").hidden = false;
   $("stage-empty-actions").hidden = true;
+  $("camera-direct-link").hidden = true;
+  $("setup-error").hidden = true;
+  $("stage-wrap").style.aspectRatio = "16 / 9";
   prepareCanvas($("stage"), 1280, 720);
+  $("stage").getContext("2d").clearRect(0, 0, 1280, 720);
 
   try {
-    await state.camera.start(state.video);
-    $("stage-empty-text").textContent = "正在載入姿態模型…";
-    await state.poseEngine.init({
+    const { width, height } = await state.camera.start(state.video);
+    if (wasCancelled()) return;
+    initializingModel = true;
+    $("stage-empty-text").textContent = "相機已開啟，正在載入動作辨識模型…";
+    poseEngine = new PoseEngine();
+    await poseEngine.init({
       model: state.store.profile.model || "lite",
       config: CONFIG,
     });
-    const vw = state.video.videoWidth || 1280;
-    const vh = state.video.videoHeight || 720;
-    prepareCanvas($("stage"), vw, vh);
-    $("stage-wrap").style.aspectRatio = `${vw} / ${vh}`;
+    if (wasCancelled()) return;
+    prepareCanvas($("stage"), width, height);
+    $("stage-wrap").style.aspectRatio = `${width} / ${height}`;
     $("stage-empty").hidden = true;
     state.pipeline = new AssessmentPipeline(CONFIG, { mode: state.mode, calib });
+    state.poseEngine = poseEngine;
     state.clockStart = performance.now();
     state.lastDetect = 0;
     state.running = true;
     state.raf = requestAnimationFrame(loopCamera);
     setSessionPanel("setup");
     updateSetupUI();
+    renderVoiceStatus("setup", state.voiceCommander.supported ? "idle" : "unsupported");
     markTelemetry("camera_ready");
     if (state.skipSetup) {
       // Researcher hotkey: skip the setup/calibration ritual, use defaults.
@@ -715,14 +758,29 @@ async function startCamera(calib) {
       beginExercise(0, { countdown: false });
     }
   } catch (err) {
+    if (wasCancelled()) return;
     console.error(err);
     state.running = false;
+    state.camera.stop();
+    const message = initializingModel
+      ? "相機能開啟，但動作辨識模型沒有載入成功。請確認網路連線，或重新整理網頁再試。"
+      : err?.message || "無法開啟相機。";
     $("stage-empty").hidden = false;
-    $("stage-empty-text").textContent = err?.message || "無法開啟相機。";
+    $("stage-empty-text").textContent = message;
+    $("camera-spinner").hidden = true;
     $("stage-empty-actions").hidden = false;
-    $("setup-error").textContent = err?.message || "無法開啟相機。";
-    $("setup-error").hidden = false;
+    if (window.self !== window.top && location.protocol === "https:") {
+      $("camera-direct-link").href = location.href;
+      $("camera-direct-link").hidden = false;
+    }
     $("btn-calibrate").disabled = true;
+    $("btn-skip-calib").disabled = true;
+    if (!$("setup-voice").hidden && state.voiceCommander.supported) {
+      renderVoiceStatus("setup", "camera-first");
+    }
+  } finally {
+    if (state.poseEngine !== poseEngine) poseEngine?.close();
+    if (state.cameraAttempt === attempt) state.cameraAttempt = null;
   }
 }
 
@@ -995,7 +1053,15 @@ function estimateLuma() {
   return state.luma;
 }
 
+function calibrationReady() {
+  const q = state.quality;
+  return Boolean(state.screen === "session" && state.phase === "setup" &&
+    state.running && state.pipeline && q.person && q.fullBody && q.light &&
+    $("safety-gate").hidden && $("chair-confirm").checked);
+}
+
 function updateSetupUI() {
+  if (state.source === "camera" && !state.running) return;
   const q = state.quality;
   const rows = [
     ["person", q.person, "看到你"],
@@ -1021,8 +1087,7 @@ function updateSetupUI() {
     }
   }
 
-  const canStart = q.person && q.fullBody && q.light && q.chair;
-  $("btn-calibrate").disabled = !canStart;
+  $("btn-calibrate").disabled = !calibrationReady();
   $("btn-skip-calib").disabled = !q.person;
 
   let message = "";
@@ -1051,7 +1116,9 @@ function startWithSavedCalibration() {
 }
 
 function startCalibration() {
-  if (!state.pipeline) return;
+  if (!calibrationReady()) return;
+  stopVoiceCommands();
+  state.calib = null;
   state.phase = "calib_sit";
   state.phaseT0 = state.lastT;
   state.calibSit = new PhaseRecorder();
@@ -1144,6 +1211,7 @@ function countdownSeconds() {
 }
 
 function beginExercise(t, { countdown = false } = {}) {
+  stopVoiceCommands();
   if (countdown) {
     const five = state.mode === "5xSTS";
     state.phase = "countdown";
@@ -1376,11 +1444,14 @@ function onAssessment(a, t) {
 
 /* ------------------------------------------------------------------- finish */
 function stopResources() {
+  stopVoiceCommands();
   state.running = false;
   if (state.raf) cancelAnimationFrame(state.raf);
   state.raf = null;
+  state.cameraAttempt = null;
   state.camera.stop();
-  state.poseEngine.close();
+  state.poseEngine?.close();
+  state.poseEngine = null;
   state.voice.cancel();
 }
 
@@ -1866,20 +1937,4 @@ async function shareSummary() {
 }
 
 /* -------------------------------------------------------------------- boot */
-// A tiny, opt-in handle for automated browser checks and support sessions.
-// It is not exposed in normal use, and it never contains camera frames.
-if (new URLSearchParams(location.search).has("debug")) {
-  window.__standwell = {
-    state,
-    showScreen,
-    renderSummary,
-    startSession,
-    finishSession,
-    abortSession,
-    renderHome,
-    startQuick,
-    researcherAdvance,
-  };
-}
-
 init();
