@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F6B5C" />
+  <meta name="description" content="坐站好表現摘要：把存在這台裝置上的運動紀錄整理成可列印的一頁，僅供自我了解。" />
+  <title>表現摘要 · 坐站好</title>
+  <!-- Design tokens (fonts, colors, buttons, cards) come from the shared app stylesheet. -->
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/report.css" />
+</head>
+<body>
+  <main id="report-app">
+    <!-- ============================================================ HEADER -->
+    <header class="report-head">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">站</div>
+        <div>
+          <p class="eyebrow">坐站好 · Sit-to-Stand Coach</p>
+          <h1>表現摘要</h1>
+        </div>
+        <span id="report-generated" class="pill" hidden></span>
+      </div>
+      <p class="lede-small">一般健康用途，僅供自我了解；資料由裝置自動記錄，數字可能有誤差。</p>
+      <p id="report-profile" class="muted" hidden></p>
+      <div class="report-actions no-print">
+        <button id="btn-print" class="btn btn-primary" type="button">列印 / 存成 PDF</button>
+        <a class="btn btn-ghost" href="./index.html">返回 App</a>
+      </div>
+    </header>
+
+    <!-- Empty state: shown while loading, when there are no records, or when
+         the page cannot read storage (see the inline fallback script below). -->
+    <div id="report-empty" class="card empty-state">
+      <p id="report-empty-text">正在讀取本機紀錄…</p>
+    </div>
+
+    <!-- ==================================================== SESSION HISTORY -->
+    <section id="sec-history" class="card" hidden aria-labelledby="history-title">
+      <div class="card-head">
+        <h2 id="history-title">運動紀錄</h2>
+        <span id="history-count" class="muted"></span>
+      </div>
+      <div class="table-scroll">
+        <table id="history-table">
+          <thead>
+            <tr>
+              <th scope="col">日期時間</th>
+              <th scope="col">模式</th>
+              <th scope="col" class="num">下數</th>
+              <th scope="col" class="num">正確</th>
+              <th scope="col">成績</th>
+              <th scope="col">追蹤品質</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+      <p class="muted table-note">成績欄：30 秒測驗顯示分數，5 次坐站顯示完成時間；「—」表示該筆沒有標準化成績。追蹤品質偏低的紀錄僅供參考。</p>
+    </section>
+
+    <!-- ================================================== PER-REP TIMELINE -->
+    <section id="sec-reps" class="card" hidden aria-labelledby="reps-title">
+      <div class="card-head">
+        <h2 id="reps-title">逐下動作標籤</h2>
+        <span id="reps-meta" class="muted"></span>
+      </div>
+      <p id="rep-timeline" class="rep-timeline"></p>
+      <div class="panel-actions no-print">
+        <button id="btn-copy-clinic" class="btn btn-ghost" type="button">
+          複製治療師摘要
+        </button>
+      </div>
+      <p class="muted">標籤取自規則引擎的錯誤代碼優先序；只記錄動作提示，不含影像，也不含姓名。</p>
+    </section>
+
+    <!-- ====================================================== ERROR TOTALS -->
+    <section id="sec-errors" class="card" hidden aria-labelledby="errors-title">
+      <div class="card-head">
+        <h2 id="errors-title">動作提示統計</h2>
+        <span id="errors-range" class="muted"></span>
+      </div>
+      <div id="report-errors" class="error-list"></div>
+      <p id="errors-most" class="tip" hidden></p>
+    </section>
+
+    <!-- ======================================================= 30S TREND -->
+    <section id="sec-trend" class="card" hidden aria-labelledby="trend-title">
+      <div class="card-head">
+        <h2 id="trend-title">30 秒分數趨勢</h2>
+        <span class="muted">分數（下）</span>
+      </div>
+      <canvas id="report-trend-canvas" height="140"></canvas>
+      <p class="muted">只包含完成 30 秒流程、未因手臂支撐停止的測驗；中斷的測驗不代表標準流程成績。</p>
+    </section>
+
+    <!-- ============================================================ FOOTER -->
+    <footer class="report-footer">
+      <p>本產品為一般健康與運動形式回饋，不是醫療器材，不做診斷，也不取代醫師或物理治療師。</p>
+      <p class="muted">資料只儲存在這台裝置的瀏覽器中，可隨時匯出或刪除；本頁由裝置產生，不會上傳資料。本頁不含姓名，需要時請自行註記。</p>
+    </footer>
+  </main>
+
+  <noscript>
+    <p class="noscript-note">此頁需要 JavaScript 才能讀取本機紀錄。</p>
+  </noscript>
+
+  <script type="module" src="js/app/report.js"></script>
+  <script>
+    // Classic inline fallback (no modules): if js/app/report.js could not run —
+    // most commonly because the page was opened via file://, where browsers
+    // block ES module loading — explain how to open the page instead of
+    // leaving an eternal "loading" message. The module sets window.__reportReady
+    // as its last step, and deferred modules always run before the load event.
+    window.addEventListener("load", function () {
+      if (window.__reportReady) return;
+      var el = document.getElementById("report-empty-text");
+      if (el) {
+        el.textContent =
+          "無法讀取本機紀錄。請從 App 內開啟此頁，或用網頁伺服器開啟：" +
+          "在 mobile/ 目錄啟動網頁伺服器（例如 python3 -m http.server 8765），" +
+          "再開啟 http://127.0.0.1:8765/report.html。";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F6B5C" />
+  <meta name="description" content="坐站好：給長者的坐站運動教練。手機相機即時計次、提示動作、記錄 30 秒坐站表現。一般健康用途，非醫療診斷。" />
+  <title>坐站好 · Sit-to-Stand Coach</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <video id="video" playsinline muted hidden></video>
+  <canvas id="luma-canvas" width="64" height="36" hidden></canvas>
+
+  <div id="app">
+    <main>
+      <!-- ============================================================ HOME -->
+      <section id="screen-home" class="screen active" aria-labelledby="home-title">
+        <!-- Long-press lock (3 s) that opens the full settings page in quick
+             mode, so an elder cannot change the setup by accident. -->
+        <button id="btn-quick-settings" class="settings-lock" type="button" hidden
+          aria-label="家屬或治療師設定，長按 3 秒">
+          <span class="lock-ring" aria-hidden="true"></span>
+          <span class="lock-glyph" aria-hidden="true">⚙</span>
+        </button>
+
+        <div class="hero">
+          <div class="brand-row">
+            <div class="brand-mark" aria-hidden="true">站</div>
+            <div>
+              <p class="eyebrow">Sit-to-Stand Coach</p>
+              <h1 id="home-title">坐站好</h1>
+            </div>
+          </div>
+          <p class="lede">一支手機，陪長者把坐站做得更穩。</p>
+          <p class="lede-small">站起來、坐回去，每一次都給你一句最需要的提示。</p>
+        </div>
+
+        <div class="home-actions" id="home-actions">
+          <button id="btn-train" class="btn btn-primary btn-xl" type="button">
+            <span>開始訓練</span>
+            <small>8 下，即時動作提示</small>
+          </button>
+          <button id="btn-test" class="btn btn-secondary btn-xl" type="button">
+            <span>30 秒測驗</span>
+            <small>CDC STEADI 坐站計次</small>
+          </button>
+          <button id="btn-five" class="btn btn-secondary btn-xl" type="button">
+            <span>五次坐站</span>
+            <small>計時的標準化測驗，連續 5 次坐站</small>
+          </button>
+          <button id="btn-demo" class="btn btn-ghost btn-xl" type="button">
+            <span>示範模式</span>
+            <small>不用相機，先看完整流程</small>
+          </button>
+          <button id="btn-five-demo" class="btn btn-ghost btn-small" type="button">
+            五次坐站示範（不用相機）
+          </button>
+          <button id="btn-test-demo" class="btn btn-ghost btn-small" type="button">
+            30 秒測驗示範（不用相機）
+          </button>
+          <!-- Voice activation (accessibility): tap to listen for zh-Hant
+               commands such as「開始校正」。Hands-free for elders exercising alone. -->
+          <button id="btn-voice-mic" class="btn btn-ghost btn-xl" type="button"
+            aria-label="語音指令，點擊開始聆聽" aria-pressed="false">
+            <span class="voice-mic-icon" aria-hidden="true">🎤</span>
+            <span>語音：開始校正</span>
+            <small>說「開始校正」即可動手</small>
+          </button>
+        </div>
+
+        <!-- Quick mode (FEAT-04): one decision only. -->
+        <div id="quick-home" class="quick-home" hidden>
+          <p id="quick-progress" class="quick-progress"></p>
+          <button id="btn-quick-start" class="btn btn-primary btn-quick" type="button">
+            <span>開始運動</span>
+            <small id="quick-start-sub">沿用上次模式</small>
+          </button>
+          <p class="privacy-line">畫面只在手機上即時分析，不錄影、不上傳。</p>
+        </div>
+
+        <div id="last-session-card" class="card last-session" hidden>
+          <div class="card-head">
+            <h2>上次紀錄</h2>
+            <span id="last-session-date" class="muted"></span>
+          </div>
+          <div id="last-session-body" class="last-session-body"></div>
+        </div>
+
+        <div class="safety-note">
+          <strong>安全提醒</strong>
+          <p>椅子要穩、沒有輪子與扶手，旁邊最好有人陪同。胸痛、頭暈、心悸、呼吸困難請立刻停止並就醫。</p>
+          <p class="muted">本產品為一般健康與運動形式回饋，不是醫療器材，不做診斷，也不取代醫師或物理治療師。</p>
+        </div>
+
+        <button id="btn-settings-home" class="btn btn-text" type="button">設定與隱私</button>
+        <!-- Researcher hotkey target: triple-tap within 500 ms (undocumented). -->
+        <p id="app-version" class="app-version">v1.10</p>
+      </section>
+
+      <!-- ========================================================= SESSION -->
+      <section id="screen-session" class="screen" aria-labelledby="session-title">
+        <!-- High-contrast safety gate shown before the camera opens
+             (FEAT-03). One big target, one spoken line, no checklist. -->
+        <div id="safety-gate" class="safety-gate" hidden>
+          <div class="safety-gate-inner">
+            <svg class="safety-chair" viewBox="0 0 120 120" role="img"
+              aria-label="穩固、沒有輪子的椅子">
+              <rect x="30" y="30" width="60" height="10" rx="4" />
+              <rect x="30" y="40" width="9" height="46" rx="4" />
+              <rect x="30" y="70" width="60" height="10" rx="4" />
+              <rect x="34" y="80" width="8" height="26" rx="3" />
+              <rect x="78" y="80" width="8" height="26" rx="3" />
+              <rect x="81" y="40" width="9" height="40" rx="4" />
+              <circle cx="60" cy="112" r="9" fill="none" stroke-width="5" />
+              <line x1="45" y1="97" x2="75" y2="127" />
+            </svg>
+            <h2>先確認椅子</h2>
+            <p>椅子穩固、不會滑動、沒有輪子。旁邊最好有人陪同。</p>
+            <p class="muted">椅子不穩就先換一張，安全比運動重要。</p>
+            <button id="btn-safety-confirm" class="btn btn-primary btn-block" type="button">
+              椅子穩固，開始
+            </button>
+            <button id="btn-safety-cancel" class="btn btn-text" type="button">先不要開始</button>
+          </div>
+        </div>
+
+        <div class="session-top">
+          <button id="btn-exit" class="btn btn-small btn-ghost" type="button">結束</button>
+          <h2 id="session-title">準備</h2>
+          <button id="btn-mute" class="btn btn-small btn-ghost" type="button" aria-pressed="false">聲音開</button>
+        </div>
+
+        <div class="stage-wrap" id="stage-wrap">
+          <canvas id="stage"></canvas>
+          <div id="stage-empty" class="stage-empty" hidden>
+            <div class="spinner" aria-hidden="true"></div>
+            <p id="stage-empty-text">正在開啟相機…</p>
+            <div id="stage-empty-actions" class="panel-actions" hidden>
+              <button id="btn-camera-retry" class="btn btn-secondary btn-small" type="button">重試相機</button>
+              <button id="btn-demo-fallback" class="btn btn-ghost btn-small" type="button">使用示範模式</button>
+            </div>
+          </div>
+          <div class="hud" id="hud">
+            <div class="hud-stat"><span id="hud-reps">0</span><small>下</small></div>
+            <div class="hud-stat hud-correct"><span id="hud-correct">0</span><small>正確</small></div>
+            <div class="hud-timer" id="hud-timer"></div>
+          </div>
+          <div id="cue" class="cue" role="status" aria-live="assertive"></div>
+          <div id="countdown" class="countdown" hidden></div>
+        </div>
+
+        <div class="session-panels">
+          <!-- setup -->
+          <div id="setup-panel" class="panel">
+            <h3>先把環境準備好</h3>
+            <p class="panel-lede">手機放在髖部高度，距離 2–3 公尺，畫面要看到全身側面。</p>
+            <ul class="checklist" id="setup-checks">
+              <li data-check="person"><span class="check-dot"></span><span>看到你</span><em>等待</em></li>
+              <li data-check="body"><span class="check-dot"></span><span>全身入鏡</span><em>等待</em></li>
+              <li data-check="side"><span class="check-dot"></span><span>側面姿勢</span><em>等待</em></li>
+              <li data-check="distance"><span class="check-dot"></span><span>距離適中</span><em>等待</em></li>
+              <li data-check="light"><span class="check-dot"></span><span>光線足夠</span><em>等待</em></li>
+            </ul>
+            <label class="chair-check">
+              <input type="checkbox" id="chair-confirm" />
+              <span>椅子穩固、沒有輪子與扶手，靠牆放置</span>
+            </label>
+            <div id="setup-error" class="inline-error" hidden></div>
+            <div class="panel-actions">
+              <button id="btn-calibrate" class="btn btn-primary" type="button" disabled>開始校正</button>
+              <button id="btn-skip-calib" class="btn btn-ghost" type="button">跳過校正</button>
+            </div>
+          </div>
+
+          <!-- calibration -->
+          <div id="calib-panel" class="panel" hidden>
+            <div class="calib-head">
+              <h3 id="calib-title">校正 1／2：坐姿</h3>
+              <span id="calib-step" class="pill">坐姿</span>
+            </div>
+            <p id="calib-message" class="calib-message">請坐到椅子上，雙手抱胸。</p>
+            <div class="progress" aria-hidden="true"><div id="calib-progress" class="progress-bar"></div></div>
+            <p id="calib-hint" class="muted">看到「保持不動」時，請維持姿勢 2 秒。</p>
+            <div class="panel-actions">
+              <button id="btn-calib-cancel" class="btn btn-ghost" type="button">取消</button>
+            </div>
+          </div>
+
+          <!-- exercise -->
+          <div id="exercise-panel" class="panel" hidden>
+            <div class="exercise-head">
+              <h3 id="exercise-title">訓練中</h3>
+              <span id="exercise-target" class="pill">目標 8 下</span>
+            </div>
+            <p id="exercise-message" class="exercise-message">慢慢站起來，再慢慢坐回去。</p>
+            <div class="progress" aria-hidden="true"><div id="exercise-progress" class="progress-bar"></div></div>
+            <div class="panel-actions">
+              <button id="btn-finish" class="btn btn-secondary" type="button">結束並看成果</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= SUMMARY -->
+      <section id="screen-summary" class="screen" aria-labelledby="summary-title">
+        <div class="summary-head">
+          <p class="eyebrow">Session summary</p>
+          <h1 id="summary-title">今天的成果</h1>
+          <p id="summary-sub" class="lede-small"></p>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card"><span id="sum-reps">0</span><small>完成下數</small></div>
+          <div class="stat-card stat-good"><span id="sum-correct">0</span><small>動作正確</small></div>
+          <div class="stat-card" id="sum-score-card" hidden><span id="sum-score">0</span><small id="sum-score-label">30 秒分數</small></div>
+          <div class="stat-card" id="sum-confidence-card"><span id="sum-confidence">—</span><small>追蹤品質</small></div>
+        </div>
+
+        <!-- Neutral, non-exam headline (FEAT-03). -->
+        <p id="sum-headline" class="sum-headline"></p>
+
+        <div id="sum-cdc" class="card cdc-card" hidden></div>
+
+        <div class="card">
+          <div class="card-head"><h2>動作提示統計</h2></div>
+          <div id="sum-errors" class="error-list"></div>
+          <p id="sum-tip" class="tip"></p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>近 5 次趨勢</h2>
+            <span class="muted" id="trend-label">完成下數</span>
+          </div>
+          <canvas id="trend-canvas" height="140"></canvas>
+        </div>
+
+        <div class="panel-actions summary-actions">
+          <button id="btn-again" class="btn btn-primary" type="button">再來一次</button>
+          <button id="btn-home" class="btn btn-secondary" type="button">回到首頁</button>
+          <button id="btn-download" class="btn btn-ghost" type="button">下載報告</button>
+          <button id="btn-share" class="btn btn-ghost" type="button">分享摘要</button>
+        </div>
+
+        <p class="muted fineprint">只儲存次數、動作提示與品質摘要；預設不儲存或上傳影片。本產品不是醫療器材。</p>
+      </section>
+
+      <!-- ======================================================== SETTINGS -->
+      <section id="screen-settings" class="screen" aria-labelledby="settings-title">
+        <div class="session-top">
+          <button id="btn-settings-back" class="btn btn-small btn-ghost" type="button">返回</button>
+          <h2 id="settings-title">設定與隱私</h2>
+          <span></span>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>個人資料（選填）</h2></div>
+          <p class="muted">只用在 30 秒測驗後對照 CDC 年齡性別參考值；不填也可以使用。</p>
+          <div class="field-row">
+            <label>年齡 <input id="input-age" type="number" inputmode="numeric" min="50" max="100" placeholder="例如 72" /></label>
+            <label>性別
+              <select id="input-sex">
+                <option value="">不填</option>
+                <option value="f">女</option>
+                <option value="m">男</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>使用偏好</h2></div>
+          <label class="switch-row">
+            <span>語音提示</span>
+            <input id="input-voice" type="checkbox" checked />
+          </label>
+          <label class="switch-row">
+            <span>姿態模型</span>
+            <select id="input-model">
+              <option value="lite">輕量（建議，較省電）</option>
+              <option value="full">完整（較準，較耗電）</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="card" id="quick-settings-card">
+          <div class="card-head"><h2>長輩簡易模式</h2></div>
+          <p class="muted">開啟後，首頁只留一顆「開始運動」按鈕；要改設定需在首頁右上角長按 3 秒。</p>
+          <label class="switch-row">
+            <span>簡易模式（單一按鈕）</span>
+            <input id="input-quick" type="checkbox" />
+          </label>
+          <label class="switch-row">
+            <span>無扶手嚴格處方（訓練時糾正手扶）</span>
+            <input id="input-strict-arm" type="checkbox" />
+          </label>
+          <label class="switch-row">
+            <span>團體篩檢模式（不寫入歷史紀錄）</span>
+            <input id="input-visitor" type="checkbox" />
+          </label>
+          <div class="panel-actions">
+            <button id="btn-copy-quick-link" class="btn btn-ghost" type="button">
+              複製長輩專屬一鍵連結
+            </button>
+            <button id="btn-reset-last-mode" class="btn btn-ghost" type="button">
+              重置上次模式（換人使用）
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>資料</h2></div>
+          <p class="muted">紀錄只存在這台裝置的瀏覽器中。你可以隨時匯出或刪除。</p>
+          <div class="panel-actions">
+            <button id="btn-export-all" class="btn btn-ghost" type="button">匯出 JSON</button>
+            <button id="btn-export-csv" class="btn btn-ghost" type="button">匯出 CSV</button>
+            <button id="btn-clear-all" class="btn btn-danger" type="button">刪除全部紀錄</button>
+            <a class="btn btn-ghost btn-nowrap" href="./report.html" target="_blank" rel="noopener">表現摘要（列印／PDF）</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>關於</h2></div>
+          <p class="muted">坐站好 v1.0 prototype。一般健康與運動形式回饋用途，不具診斷、治療、緩解、預防疾病或復健目的，也不取代醫療人員。</p>
+          <p class="muted">使用 MediaPipe Pose Landmarker，在裝置上執行；預設不上傳影像。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app/app.js"></script>
+</body>
+</html>

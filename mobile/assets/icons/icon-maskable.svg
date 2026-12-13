@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="坐站好">
+  <rect width="512" height="512" fill="#0f6b5c"/>
+  <circle cx="256" cy="176" r="34" fill="#f5f0e6"/>
+  <path d="M256 218c-24 0-42 18-42 42v48h28v-44h28v44h28v-48c0-24-18-42-42-42z" fill="#f5f0e6"/>
+  <path d="M256 344v44h74" fill="none" stroke="#b8561e" stroke-width="22" stroke-linecap="round"/>
+  <path d="M330 388l24-24m-24 24l24 24" fill="none" stroke="#b8561e" stroke-width="18" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,10 @@
+{
+  "name": "standwell-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sit-to-Stand Coach mobile PWA: vanilla ES modules, no build step, no runtime dependencies.",
+  "scripts": {
+    "test": "node js/tests/core.test.js && node js/tests/golden.test.js"
+  }
+}
